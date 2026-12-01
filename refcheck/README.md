@@ -1,11 +1,7 @@
 # refcheck
 
 Compares a new commit of emil with an old one and reports only what the
-new commit changed.  It is for refactoring: the default assumption is that
-behaviour is unchanged, and every check looks for evidence that it did
-change, or that something else got worse.
-
-Every check is deterministic.  No model is involved yet.
+new commit changed.
 
 ```sh
 python3 refcheck/run.py --old main --new HEAD          # report in refcheck-work/
@@ -28,10 +24,7 @@ never fails the run.
 | `difffuzz` | old and new driven by identical seeded keystrokes | divergences in buffers, cursor, mark, echo area, kill ring, registers, windows, files on disk; new sanitizer errors and hangs |
 | `coverage` | test-suite coverage of changed lines | changed lines no test runs, and whether the fuzzer runs them |
 
-The report shows findings and incomplete checks only.  A check that could
-not do its job is listed under *Incomplete*, never as clean: a build that
-did not run, seeds that were nondeterministic, a flaky suite, changed
-lines the fuzzer never reached (its silence says nothing about them).
+The report shows findings and incomplete checks only. 
 
 ## Change context
 
@@ -40,9 +33,7 @@ for every function the commit changed, added or removed, a shortest caller
 chain from a top-level entry (`main -> processKeypress -> dispatchBuffer ->
 findFile`), its direct callers and callees, the global state it reads and
 writes itself (with the size of its footprint including callees), and how
-many of its lines the tests and the fuzzer run.  It is background, not
-findings, and comes from data the checks already computed; a part whose
-check was skipped says "not measured".
+many of its lines the tests and the fuzzer run.  
 
 ## Differential fuzzing
 
@@ -55,12 +46,8 @@ nondeterministic, so the seed is set aside) and new again (new
 disagreeing with itself is its own finding).
 
 A divergence is shrunk by deleting keys while the same state fields still
-differ (the driver reports how many keys it skipped, and a mismatch stops
-the shrink rather than producing a false witness), then located by running
-the shrunk witness on a coverage build and recording which changed lines it
-executes.  Divergences whose changed lines are equal, or one a subset of
-the other, are reported as one finding, whatever downstream state they
-reach.
+differ, then located by running the shrunk witness on a coverage build and 
+recording which changed lines it executes.
 
 ### Footprints
 
@@ -76,17 +63,10 @@ not a change.  Accesses through a local pointer, or a parameter given
 something local, become the pointed-to type: `(buffer)->dirty`, some
 buffer's dirty flag.  Footprints are transitive over the call graph.
 
-The check reports a changed function's footprint difference once, at the
-function, leaving out what a changed callee already explains, and says
-how many unchanged callers inherit it.  It works on sets, so it sees a
-function gain or lose an access, not lose one of several ways of making
-it: dropping one of two calls that both write some buffer's `dirty` is
-invisible here, and only the behaviour check can see it.
-
 ### The screen
 
-emil's terminal output goes into libvterm (`libvterm-dev`), and what is
-compared is the emulator's grid: every cell's characters, width,
+emil's terminal output goes into libvterm (`libvterm-dev`). The basis of 
+comparison is the emulator's grid: every cell's characters, width,
 attributes and colours, plus the cursor's position and visibility.  The
 bytes themselves are not compared, so drawing the same screen a different
 way is not a divergence.  Escape sequences libvterm does not recognise are
@@ -140,17 +120,3 @@ commits and machines; the warning comparison also treats both quote styles
 alike.  Under an ASCII-only locale, refcheck produces the same report as
 under UTF-8.
 
-## Not done yet
-
-- The terminal's own tab stops are libvterm's defaults (every 8
-  columns), which is what a real terminal starts with.
-- File-loading paths that depend on the machine rather than the input
-  (permissions, which differ as root; locks held by other processes) are
-  not exercised.
-- Clone search on deleted bodies, CodeQL, CBMC,
-  instruction counts.
-- The model router (reading comments and the commit message for stated
-  exceptions and invariants).
-- A push is compared as one range, not commit by commit.
-- A witness's location lists every changed hunk it ran, including ones
-  it only passed through on the way to the divergence.

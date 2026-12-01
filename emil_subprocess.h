@@ -13,10 +13,6 @@
  * same code works on POSIX systems and on MSYS2/Cygwin where
  * posix_spawn maps to native CreateProcess.
  *
- * Isolated in its own translation unit so that platform-specific issues
- * can be triaged and unit-tested independently of pipe.c's editor
- * integration.  See tests/test_subprocess.c.
- *
  * Platforms without a shell should define EMIL_DISABLE_SHELL, which
  * causes this translation unit to compile to nothing. */
 

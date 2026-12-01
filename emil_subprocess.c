@@ -1,15 +1,9 @@
 /* Copyright (c) 2021 chameleon, 2026 Nicholas Carroll.
  * SPDX-License-Identifier: MIT
- *
- * See emil_subprocess.h for the public interface.  When
- * EMIL_DISABLE_SHELL is defined, this translation unit compiles to
- * nothing. */
+ */
 
 #ifndef EMIL_DISABLE_SHELL
 
-/* Feature test macros must precede all system headers so that
- * posix_spawn, waitpid, fdopen etc. are declared on strict platforms
- * (OpenIndiana / Solaris). */
 #ifndef _POSIX_C_SOURCE
 #define _POSIX_C_SOURCE 200112L
 #endif

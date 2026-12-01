@@ -159,8 +159,7 @@ static void reclaimTerminal(struct cmd_terminal *ct) {
  *
  * If intr_fd >= 0 it is watched for C-g (0x07); any other byte is
  * consumed and discarded (type-ahead during a synchronous command
- * is dropped, as in Emacs).  Escalation is user-driven, as in
- * Emacs — no timers of any kind in this path:
+ * is dropped, as in Emacs).
  *
  *   1st C-g: SIGINT to the child's process group, stop feeding
  *            stdin, keep draining until the pipes reach EOF.
@@ -298,9 +297,6 @@ static int pumpSubprocessIO(struct subprocess_s *sp, uint8_t *input,
 	return cancel_stage;
 }
 
-/* After a command ran (#132): its stderr, sanitised and led by a
- * nonzero exit status; else Emacs's no-output messages, the exit
- * status or the byte count. */
 static void reportShellResult(int status, int out_len, const struct dbuf *err) {
 	int elen = err->len;
 	while (elen > 0 &&
@@ -408,8 +404,6 @@ static uint8_t *transformerPipeCmd(uint8_t *input) {
 		dbuf_free(&d);
 		return NULL;
 	}
-
-	/* Cleanup & return — caller frees result */
 	subprocess_destroy(&subprocess);
 	return dbuf_detach(&d, NULL);
 }

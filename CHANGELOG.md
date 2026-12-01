@@ -1,14 +1,10 @@
 ## [Unreleased]
-- LICENSE split into LICENSE-0BSD and LICENSE-MIT, so both are detected.
-- .clang-format rewritten from scratch on LLVM's base style; it is no longer
-  derived from the Linux kernel's (GPL-2.0) and formats emil identically.
-- Relicensed files original to emil from MIT to 0BSD; files derived from
-  emsys remain MIT. See REUSE.toml.
+- Relicensed files original to emil from MIT to 0BSD.
 - New whitespace-mode
-- #146 `M-.` looks up a hyphenated symbol first, then the part under the cursor.- #148 Fixed display of combining marks at screen edge.
+- #146 `M-.` looks up a hyphenated symbol first, then the part under the cursor.
+- #148 Fixed display of combining marks at screen edge.
 - #149 Word wrap: Nano-style display of lines exacty screen width.
 - #151 File save: more robust handling of stat() failure
-- Macro playback impoved support for interactive prompts 
 - Allow shell command within macros #155
 - #136, #154 zap-to-char improvements
 - Security: control characters no longer reach the terminal.
@@ -22,6 +18,8 @@
 - Filenames that aren't valid text are displayed with substitutions.
 - Fixed invalid UTF-8 from a tags file reaching the `M-.` definitions menu.
 - CI now includes AIX 7.2
+- Fixed state cursor coordinates in other window #161
+- insert-file now inserts at cursor instead of start of line #170
 
 ## [1.0.0] - 2026-10-12
 - `emil --help` added.

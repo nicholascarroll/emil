@@ -1,4 +1,4 @@
-.Dd October 12, 2026
+.Dd December 31, 2026
 .Dt EMIL 1
 .Os
 .Sh NAME
@@ -22,12 +22,7 @@ Position the cursor at line
 .Ar N
 of the first file.
 .It Fl R
-Open the files read-only, as
-.Cm C-x C-r
-does.
-This includes text read from standard input.
-.Cm C-x C-q
-makes a buffer writable again.
+Open the files read-only. This includes text read from standard input.
 .It Cm --help
 Display usage information and exit.
 .It Cm --version
@@ -485,6 +480,9 @@ it suspends while preserving the editor screen (Shell Drawer).
 In Emacs, this is both undo and redo, creating an undo history tree by reversal of traversal direction. In
 .Nm ,
 it is only undo (undo/redo is linear).
+.It Cm C-u C-x C-s
+In Emacs, saves and marks the buffer to be backed up when the next save is done. In
+.Nm , it skips making a backup.
 .El
 .Sh FILES AND ENCODING
 .Nm
