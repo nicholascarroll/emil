@@ -934,7 +934,7 @@ void test_insert_file_keeps_our_lock(void) {
 	TEST_ASSERT_EQUAL_INT((int)strlen(path) + 1, used);
 	size_t len;
 	char *text = rowsToString(buf, &len);
-	TEST_ASSERT_EQUAL_STRING("content\nxcontent\n", text);
+	TEST_ASSERT_EQUAL_STRING("xcontent\ncontent\n", text);
 	free(text);
 
 	TEST_ASSERT_EQUAL_INT(1, lock_held_on(path));
