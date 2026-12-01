@@ -574,6 +574,8 @@ void killBuffer(void) {
 				E.windows[i]->buf = bufr->next;
 				E.buf = bufr->next;
 			}
+			E.windows[i]->cx = E.windows[i]->buf->cx;
+			E.windows[i]->cy = E.windows[i]->buf->cy;
 		}
 	}
 
