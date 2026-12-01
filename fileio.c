@@ -1455,7 +1455,7 @@ static int insertFileAtPathBody(struct buffer *buf, const char *path,
 		uint8_t *bytes = dbuf_detach(&d, &byte_len);
 
 		int ex, ey;
-		mutateInsert(buf, 0, saved_cy, bytes, byte_len, &ex, &ey);
+		mutateInsert(buf, buf->cx, saved_cy, bytes, byte_len, &ex, &ey);
 		free(bytes);
 
 		(void)ex;
@@ -1476,11 +1476,7 @@ static int insertFileAtPathBody(struct buffer *buf, const char *path,
 }
 
 void insertFile(void) {
-	struct buffer *buf = E.buf;
-
-	/* Refuse before prompting for a filename.  Spares the
-	 * user typing a path for an insertion that will be refused. */
-	if (rejectIfReadOnly(buf))
+	if (rejectIfReadOnly(E.buf))
 		return;
 
 	uint8_t *filename = editorPrompt("Insert file: ", PROMPT_FILES, NULL);
@@ -1489,7 +1485,7 @@ void insertFile(void) {
 	}
 
 	char *iopath = expandTilde((char *)filename);
-	(void)insertFileAtPath(buf, iopath, (const char *)filename);
+	(void)insertFileAtPath(E.buf, iopath, (const char *)filename);
 	free(iopath);
 	free(filename);
 }
