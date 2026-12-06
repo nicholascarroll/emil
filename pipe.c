@@ -396,15 +396,20 @@ static uint8_t *transformerPipeCmd(uint8_t *input) {
 	/* A failing command still returns what it wrote to stdout. */
 	reportShellResult(sub_ret, d.len, &e);
 	dbuf_free(&e);
-
-	/* Reject output containing NUL bytes.*/
-	if (d.len > 0 && memchr(d.buf, '\0', (size_t)d.len) != NULL) {
-		setStatusMessage("Shell output contains null bytes");
-		subprocess_destroy(&subprocess);
-		dbuf_free(&d);
-		return NULL;
-	}
 	subprocess_destroy(&subprocess);
+
+	/* Reject output containing NUL bytes or invalid UTF-8.*/
+	if (d.len > 0) {
+		if (memchr(d.buf, '\0', (size_t)d.len) != NULL) {
+			setStatusMessage("Shell output contains null bytes");
+			dbuf_free(&d);
+			return NULL;
+		} else if (!utf8_validate(d.buf, d.len)) {
+			setStatusMessage("Shell output contains invalid UTF-8");
+			dbuf_free(&d);
+			return NULL;
+		}
+	}
 	return dbuf_detach(&d, NULL);
 }
 
@@ -433,7 +438,7 @@ uint8_t *pipeCommandCaptureIntr(const uint8_t *command, uint8_t *input,
 
 uint8_t *editorPipe(int useRegion) {
 	cmd = NULL;
-	int u = E.uarg;
+	int replaceRegion = E.uarg;
 	E.uarg = 0;
 	uint8_t *owned = editorPrompt("Shell: ", PROMPT_SHELL, NULL);
 	cmd = owned;
@@ -441,7 +446,7 @@ uint8_t *editorPipe(int useRegion) {
 	if (owned == NULL) {
 		setStatusMessage("Canceled shell command.");
 	} else if (useRegion) {
-		if (u) {
+		if (replaceRegion) {
 			transformRegion(transformerPipeCmd);
 			// unmark region
 			E.buf->markx = -1;
@@ -524,13 +529,6 @@ void pipeCmd(int useRegion) {
 	}
 	if (pipeOutput != NULL) {
 		size_t outputLen = strlen((char *)pipeOutput);
-
-		/* Validate UTF-8 before inserting into a buffer */
-		if (!utf8_validate(pipeOutput, (int)outputLen)) {
-			setStatusMessage("Shell output contains invalid UTF-8");
-			free(pipeOutput);
-			return;
-		}
 
 		showOutputBuffer("*Shell Output*", pipeOutput, outputLen, 0);
 		free(pipeOutput);
@@ -623,6 +621,11 @@ void diffBufferWithFile(void) {
 	subprocess_destroy(&subprocess);
 	unlink(tmpname);
 	free(tmpname);
+	if (!utf8_validate((const uint8_t *)output, output_len)) {
+		setStatusMessage("Diff output contains invalid UTF-8");
+		free(output);
+		return;
+	}
 
 	/* diff returns 0 = identical, 1 = differences, 2 = error */
 	if (sub_ret == 0) {
