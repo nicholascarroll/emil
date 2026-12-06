@@ -1010,6 +1010,7 @@ static int dispatchSearch(int c) {
 
 /* Macros */
 static int dispatchMacro(int c, int uarg) {
+	E.uarg = 0;
 	switch (c) {
 	case CMD_MACRO_RECORD:
 		if (E.playback) {
