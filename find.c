@@ -605,6 +605,10 @@ void queryReplace(void) {
 	for (;;) {
 		int c = promptKey(prompt);
 		switch (c) {
+		case -1:
+			if (E.playback)
+				goto QR_CLEANUP;
+			break;
 		case ' ':
 		case 'y':
 			transformRegion(transformerReplaceString);

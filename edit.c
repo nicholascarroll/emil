@@ -627,6 +627,10 @@ void markParagraph(void) {
 }
 
 /* M-- C-x C-t */
+/* TODO Refactor and fix bug
+1. Refactor: backwards should not need to be an entire function
+2. Bug: The space is getting handled wrong.
+*/
 static void transposeSentencesBackward(void) {
 	if (rejectIfReadOnly(E.buf))
 		return;
