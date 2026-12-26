@@ -1,4 +1,5 @@
 ## [Unreleased]
+- Regex search treats long runs of repeat operators as invalid
 - Rectangle copy/kill refuses oversized rectangles instead of crashing
 - Improved save behaviour for files having modification time zero (Unix Epoc)
 - Fixed keystroke macro bug #168

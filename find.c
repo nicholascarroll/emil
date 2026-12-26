@@ -56,6 +56,14 @@ static char *re_cache_pat = NULL;
 static regex_t re_cache;
 static int re_cache_ok = 0;
 
+/* glibc regcomp's memory use explodes on long runs of these. */
+static int hasOperatorRun(const uint8_t *p) {
+	for (; p[0] && p[1] && p[2]; p++)
+		if (p[0] == p[1] && p[1] == p[2] && strchr("^*+?", p[0]))
+			return 1;
+	return 0;
+}
+
 /* Compile 'pattern' if it is not already the cached one.  Returns
  * nonzero when the cached pattern is usable.*/
 static int regexCacheEnsure(const uint8_t *pattern) {
@@ -66,8 +74,9 @@ static int regexCacheEnsure(const uint8_t *pattern) {
 			free(re_cache_pat);
 		}
 		re_cache_pat = xstrdup((const char *)pattern);
-		re_cache_ok = (regcomp(&re_cache, (const char *)pattern,
-				       REG_EXTENDED | REG_NEWLINE) == 0);
+		re_cache_ok = !hasOperatorRun(pattern) &&
+			      regcomp(&re_cache, (const char *)pattern,
+				      REG_EXTENDED | REG_NEWLINE) == 0;
 	}
 	return re_cache_ok;
 }
