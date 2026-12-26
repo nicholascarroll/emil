@@ -6,8 +6,8 @@
 #include "emil.h"
 #include <stdint.h>
 
-/* Creating and freeing undo records.  A record owns its data; linking it
- * into a list is pushUndo's job. */
+/* Creating and freeing undo records.  A record owns its data; pushUndo links it
+ * into a list. */
 
 /* A record with no data and every flag clear, and the point not recorded. */
 struct undo *newUndo(void);

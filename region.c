@@ -710,9 +710,7 @@ int regexSubstituteAll(const regex_t *re, const uint8_t *subject, int len,
 
 /* Map a byte offset within region text back to buffer coordinates.
  * The region string joins rows with '\n' (see collectRegionText), so
- * walking it reproduces the row/column the offset came from -- which is
- * exactly computeInsertEnd's newline-counting walk over the first 'off'
- * bytes, seeded at (startx, starty). */
+ * walking it reproduces the row/column the offset came from. */
 static void offsetToCoords(int startx, int starty, const uint8_t *s, int off,
 			   int *x, int *y) {
 	computeInsertEnd(s, off, startx, starty, x, y);

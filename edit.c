@@ -480,6 +480,120 @@ void transposeChars(int uarg) {
 }
 
 /* Line operations */
+void transposeLines(int uarg) {
+	if (rejectIfReadOnly(E.buf))
+		return;
+
+	E.buf->mark_active = 0;
+
+	if (bufferIsEmpty(E.buf)) {
+		setStatusMessage("Buffer is empty");
+		return;
+	}
+
+	int backward = (uarg == UARG_REVERSE);
+	int times = UARG_COUNT(uarg); /* 1 for both plain and M-- */
+
+	/* Final empty row is not a real line. */
+	int last_real = E.buf->numrows - 1;
+	if (last_real >= 0 && E.buf->row[last_real].size == 0)
+		last_real--;
+
+	if (last_real < 1) {
+		setStatusMessage("Cannot transpose here");
+		return;
+	}
+
+	/* The line we drag is always the one before point. */
+	int drag_y = E.buf->cy - 1;
+	if (drag_y < 0) {
+		setStatusMessage("Beginning of buffer");
+		return;
+	}
+	if (E.buf->cy > last_real) {
+		/* Point on the final empty row: treat as end of last real line. */
+		drag_y = last_real - 1;
+		if (drag_y < 0) {
+			setStatusMessage("Cannot transpose here");
+			return;
+		}
+	}
+
+	int start_y, end_y; /* inclusive range that will be rewritten */
+	if (!backward) {
+		/* Move drag_y forward past `times` lines. */
+		end_y = drag_y + times;
+		if (end_y > last_real) {
+			setStatusMessage("End of buffer");
+			return;
+		}
+		start_y = drag_y;
+	} else {
+		/* Move drag_y backward past `times` lines. */
+		start_y = drag_y - times;
+		if (start_y < 0) {
+			setStatusMessage("Beginning of buffer");
+			return;
+		}
+		end_y = drag_y;
+	}
+
+	/*
+	 * Region = [start of start_y .. start of (end_y+1)).
+	 * After the replace the dragged line sits at the far end of the
+	 * range (forward) or at the near end (backward).
+	 */
+	int a_y = drag_y;	/* the line being dragged */
+	int b_start_y, b_end_y; /* the block it swaps with */
+
+	if (!backward) {
+		b_start_y = drag_y + 1;
+		b_end_y = end_y + 1; /* exclusive */
+	} else {
+		b_start_y = start_y;
+		b_end_y = drag_y; /* exclusive */
+	}
+
+	int a_len, b_len;
+	uint8_t *a_text = collectRegionText(E.buf, 0, a_y, 0, a_y + 1, &a_len);
+	uint8_t *b_text =
+		collectRegionText(E.buf, 0, b_start_y, 0, b_end_y, &b_len);
+
+	int repl_len = a_len + b_len;
+	uint8_t *repl = xmalloc(repl_len + 1);
+	if (!backward) {
+		/* block then dragged line */
+		memcpy(repl, b_text, b_len);
+		memcpy(repl + b_len, a_text, a_len);
+	} else {
+		/* dragged line then block */
+		memcpy(repl, a_text, a_len);
+		memcpy(repl + a_len, b_text, b_len);
+	}
+	repl[repl_len] = 0;
+
+	int region_start_y = start_y;
+	int region_end_y = end_y + 1;
+	if (region_end_y > E.buf->numrows - 1)
+		region_end_y = E.buf->numrows - 1;
+
+	int ex, ey;
+	mutateReplace(E.buf, 0, region_start_y, 0, region_end_y, repl, repl_len,
+		      0, &ex, &ey);
+
+	/* Point after the dragged line in its new place (Emacs). */
+	if (!backward)
+		E.buf->cy = start_y + times + 1;
+	else
+		E.buf->cy = start_y + 1;
+	if (E.buf->cy >= E.buf->numrows)
+		E.buf->cy = E.buf->numrows - 1;
+	E.buf->cx = 0;
+
+	free(a_text);
+	free(b_text);
+	free(repl);
+}
 
 void killLine(int count) {
 	if (rejectIfReadOnly(E.buf))
@@ -626,12 +740,7 @@ void markParagraph(void) {
 	setStatusMessage("Mark set.");
 }
 
-/* M-- C-x C-t */
-/* TODO Refactor and fix bug
-1. Refactor: backwards should not need to be an entire function
-2. Bug: The space is getting handled wrong.
-*/
-static void transposeSentencesBackward(void) {
+void transposeParagraphs(void) {
 	if (rejectIfReadOnly(E.buf))
 		return;
 
@@ -642,68 +751,98 @@ static void transposeSentencesBackward(void) {
 		return;
 	}
 
-	/* Sentence B: ends at or before point. */
-	int b_start_x = E.buf->cx, b_start_y = E.buf->cy;
-	if (backwardSentenceStart(E.buf, &b_start_x, &b_start_y) < 0) {
-		setStatusMessage("Beginning of buffer");
-		return;
+	/*
+	 * Layout:  ... [A] gap [B] ...
+	 * After:   ... [B] gap [A] ...  with point after both.
+	 *
+	 * Paragraph boundaries are empty rows (isParaBoundary).
+	 * backwardParaBoundary / forwardParaBoundary land on the
+	 * empty row that separates paragraphs (or buffer ends).
+	 */
+
+	/* Start of paragraph A (empty row before it, or row 0). */
+	int a_start_x = 0, a_start_y = E.buf->cy;
+	backwardParaBoundary(E.buf, &a_start_x, &a_start_y);
+
+	/* If we landed on a boundary row that is not the start of the
+	 * buffer, the paragraph content begins on the next row. */
+	if (a_start_y > 0 || isParaBoundary(&E.buf->row[a_start_y])) {
+		if (a_start_y < E.buf->numrows - 1 &&
+		    isParaBoundary(&E.buf->row[a_start_y]))
+			a_start_y++;
 	}
+	a_start_x = 0;
 
-	/* Sentence A: the one before B. */
-	int a_start_x = b_start_x, a_start_y = b_start_y;
-	if (backwardSentenceStart(E.buf, &a_start_x, &a_start_y) < 0) {
-		setStatusMessage("Beginning of buffer");
-		return;
-	}
+	/* End of A / start of gap: empty row after A. */
+	int a_end_x = 0, a_end_y = a_start_y;
+	forwardParaBoundary(E.buf, &a_end_x, &a_end_y);
 
-	/* A ends where the gap before B begins (same convention as the
-	 * forward version: gap is folded into the B segment). */
-	int a_end_x = a_start_x, a_end_y = a_start_y;
-	forwardSentenceEnd(E.buf, &a_end_x, &a_end_y);
-
-	/* B end: forward from B start. */
-	int b_end_x = b_start_x, b_end_y = b_start_y;
-	if (forwardSentenceEnd(E.buf, &b_end_x, &b_end_y) < 0) {
+	/* No following paragraph. */
+	if (a_end_y >= E.buf->numrows - 1 &&
+	    (a_end_y == a_start_y ||
+	     (a_end_y == E.buf->numrows - 1 && E.buf->row[a_end_y].size == 0 &&
+	      a_start_y == a_end_y))) {
 		setStatusMessage("End of buffer");
 		return;
 	}
 
-	int a_len, b_len;
-	uint8_t *a_text = collectRegionText(E.buf, a_start_x, a_start_y,
-					    a_end_x, a_end_y, &a_len);
-	uint8_t *b_text = collectRegionText(E.buf, a_end_x, a_end_y, b_end_x,
-					    b_end_y, &b_len);
+	/* Start of B: skip the gap (one or more empty rows). */
+	int b_start_y = a_end_y;
+	while (b_start_y < E.buf->numrows &&
+	       isParaBoundary(&E.buf->row[b_start_y]))
+		b_start_y++;
+	if (b_start_y >= E.buf->numrows || (b_start_y == E.buf->numrows - 1 &&
+					    E.buf->row[b_start_y].size == 0)) {
+		setStatusMessage("End of buffer");
+		return;
+	}
 
-	/* Build replacement: B + A */
-	int repl_len = b_len + a_len;
+	/* End of B: next boundary (or last row). */
+	int b_end_x = 0, b_end_y = b_start_y;
+	forwardParaBoundary(E.buf, &b_end_x, &b_end_y);
+
+	/* Collect A, gap, B. */
+	int a_len, gap_len, b_len;
+	uint8_t *a_text = collectRegionText(E.buf, a_start_x, a_start_y, 0,
+					    a_end_y, &a_len);
+	uint8_t *gap_text =
+		collectRegionText(E.buf, 0, a_end_y, 0, b_start_y, &gap_len);
+	uint8_t *b_text =
+		collectRegionText(E.buf, 0, b_start_y, 0, b_end_y, &b_len);
+
+	if (a_len == 0 || b_len == 0) {
+		free(a_text);
+		free(gap_text);
+		free(b_text);
+		setStatusMessage("Cannot transpose here");
+		return;
+	}
+
+	/* Replacement: B + gap + A */
+	int repl_len = b_len + gap_len + a_len;
 	uint8_t *repl = xmalloc(repl_len + 1);
 	memcpy(repl, b_text, b_len);
-	memcpy(repl + b_len, a_text, a_len);
+	memcpy(repl + b_len, gap_text, gap_len);
+	memcpy(repl + b_len + gap_len, a_text, a_len);
 	repl[repl_len] = 0;
 
 	int ex, ey;
-	mutateReplace(E.buf, a_start_x, a_start_y, b_end_x, b_end_y, repl,
-		      repl_len, 0, &ex, &ey);
+	mutateReplace(E.buf, a_start_x, a_start_y, 0, b_end_y, repl, repl_len,
+		      0, &ex, &ey);
 
-	/* Point after the dragged sentence, now first in the region. */
-	E.buf->cx = a_start_x;
-	E.buf->cy = a_start_y;
-	forwardSentenceEnd(E.buf, &E.buf->cx, &E.buf->cy);
+	/* Point after both paragraphs (on the boundary that now follows A). */
+	E.buf->cx = 0;
+	E.buf->cy = ey;
+	if (E.buf->cy >= E.buf->numrows)
+		E.buf->cy = E.buf->numrows - 1;
 
 	free(a_text);
+	free(gap_text);
 	free(b_text);
 	free(repl);
 }
 
-/* Transpose sentences (C-x C-t): swap sentence before point with
- * sentence after point, leaving point after both. */
-
-void transposeSentences(int uarg) {
-	if (uarg == UARG_REVERSE) {
-		transposeSentencesBackward();
-		return;
-	}
-
+void transposeSentences(void) {
 	if (rejectIfReadOnly(E.buf))
 		return;
 
@@ -714,14 +853,7 @@ void transposeSentences(int uarg) {
 		return;
 	}
 
-	/* Find boundaries of sentence A (before point) and
-	 * sentence B (after point).
-  	 *
-	 * Layout: ... [A_start .. A_end] gap [B_start .. B_end] ...
-	 * After:  ... [B] gap [A] ... with point after both.
-	 */
-
-	/* Sentence A: ends at or before point */
+	/* Sentence A: before point */
 	int a_start_x = E.buf->cx, a_start_y = E.buf->cy;
 	if (backwardSentenceStart(E.buf, &a_start_x, &a_start_y) < 0) {
 		setStatusMessage("Beginning of buffer");
@@ -743,16 +875,27 @@ void transposeSentences(int uarg) {
 	int a_len, gap_len, b_len;
 	uint8_t *a_text = collectRegionText(E.buf, a_start_x, a_start_y,
 					    a_end_x, a_end_y, &a_len);
-	uint8_t *gap_text = collectRegionText(E.buf, a_end_x, a_end_y, a_end_x,
-					      a_end_y, &gap_len);
-	/* gap is empty when A_end == B_start; the gap is actually
-	 * [a_end..b_start) but b_start == a_end in this code, so
-	 * the gap is implicitly zero.  We just concatenate B + A. */
-	(void)gap_len;
-	free(gap_text);
+	/* Figure out the gap_len */
+	erow *row = &E.buf->row[a_end_y];
+	if (row->chars[a_end_x + 1] == ' ') {
+		gap_len = 2;
+	} else {
+		gap_len = 1;
+	};
 
 	uint8_t *b_text = collectRegionText(E.buf, a_end_x, a_end_y, b_end_x,
 					    b_end_y, &b_len);
+
+	/* Move the gap from the start of B to the end */
+	if (gap_len > 0 && b_len >= gap_len) {
+		uint8_t *tmp = xmalloc(b_len);
+
+		memcpy(tmp, b_text, gap_len);
+		memmove(b_text, b_text + gap_len, b_len - gap_len);
+		memcpy(b_text + b_len - gap_len, tmp, gap_len);
+
+		free(tmp);
+	}
 
 	/* Collect old text for entire range */
 	/* Build replacement: B + A */

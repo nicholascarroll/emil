@@ -35,11 +35,7 @@
 /* SIGALRM handler for timed_stat / timed_lockFile.  Interrupts any
  * blocking syscall (stat, open, fcntl) so checkFileModified never
  * stalls the editor on a slow or hung filesystem.
- *
- * The handler deliberately does nothing.  Delivery is the whole
- * mechanism: with no SA_RESTART the interrupted call returns EINTR,
- * and every caller below distinguishes that from a real failure
- * itself (lockFile's LOCK_RETRY, timed_stat's return). */
+ */
 static void fileCheckAlarm(int sig) {
 	(void)sig;
 }
@@ -91,12 +87,9 @@ void resetFileCheckThrottle(void) {
 
 /*** file locking ***/
 
-/* EMIL_NO_FILE_LOCKING and the contract it implies are defined in
- * fileio.h, so the tests get the same answer from the same place. */
-
 /* Probe whether an advisory lock is held on a file without acquiring one.
  * Returns 0 if no lock is held, PID if locked , -1 if unknown
- * or -2 on error (file doesn't exist, can't open, etc.). */
+ * or -2 on error. */
 #ifdef EMIL_NO_FILE_LOCKING
 int probeLock(const char *filename) {
 	(void)filename;
@@ -127,7 +120,7 @@ int probeLock(const char *filename) {
  * the enum lockResult values (see fileio.h).  On LOCK_ACQUIRED,
  * bufr->lock_fd is set and must be released later.  On LOCK_CONFLICT,
  * bufr->lock_blocked_pid names the holder (or is -1 if F_GETLK does
- * not name one).  No other outcome touches lock_blocked_pid. */
+ * not name one).*/
 #ifdef EMIL_NO_FILE_LOCKING
 int lockFile(struct buffer *bufr, const char *filename) {
 	(void)bufr;
@@ -153,7 +146,7 @@ int lockFile(struct buffer *bufr, const char *filename) {
 
 	/* The descriptor lives as long as the buffer stays modified, so
 	 * keep it out of every shell command spawned meanwhile: a child
-	 * has no business holding the user's file open read-write. */
+	 * should not hold the user's file open read-write. */
 	(void)fcntl(fd, F_SETFD, FD_CLOEXEC);
 
 	struct flock fl;
@@ -279,7 +272,7 @@ static void clearLockWarning(struct buffer *bufr) {
  * Called periodically (from refreshScreen) on the focused buffer, at
  * most once every FILE_CHECK_INTERVAL_SEC seconds on the monotonic
  * clock, with each stat() / lockFile() wrapped in a 50ms SIGALRM
- * deadline so a hung filesystem never stalls the editor.
+ * deadline so a hung filesystem will not stall the editor.
  *
  * Two independent jobs:
  *
@@ -409,10 +402,7 @@ static int checkUTF8Validity(struct buffer *bufr) {
 }
 
 /* Pre-scan an open file for null bytes.  Returns 1 if null bytes
- * are found, 0 if clean.  Rewinds the file on return.
- * This is needed because emil_getline uses fgets/strlen internally,
- * which treats '\0' as a string terminator and would silently
- * truncate lines containing null bytes. */
+ * are found, 0 if clean.  Rewinds the file on return. */
 
 static int fileContainsNullBytes(FILE *fp) {
 	unsigned char buf[8192];
@@ -635,8 +625,7 @@ static int editorOpenBody(struct buffer *bufr, const char *filename) {
 	}
 
 	/* Probe for an advisory lock held by another process.  If one
-	 * is found, open the buffer read-only so the user doesn't
-	 * accidentally collide with the other editor instance. */
+	 * is found, open the buffer read-only. */
 	int lock_pid = probeLock(iopath);
 
 	free(iopath);
@@ -661,8 +650,7 @@ static int editorOpenBody(struct buffer *bufr, const char *filename) {
 	 * would render it as "-2 LOCK". */
 	if (lock_pid > 0 || lock_pid == -1) {
 		/* Only claim the read-only as ours if nothing else has
-		 * already imposed it -- otherwise releasing the lock
-		 * would make an unwritable file writable. */
+		 * already imposed it. */
 		if (!bufr->read_only)
 			bufr->read_only_by_lock = 1;
 		bufr->read_only = 1;
@@ -701,11 +689,7 @@ void revert(void) {
 	}
 
 	/* editorOpen returns 0 both when it loaded a file and when the
-	 * file does not exist (ENOENT posts "(New file)"), so a "< 0"
-	 * test cannot tell the two apart.  Without this check, reverting
-	 * a buffer whose file was never written replaces it with an empty
-	 * one and the destroyBuffer() below frees the undo stack, putting
-	 * the work beyond recovery. */
+	 * file does not exist. */
 	char *iopath = expandTilde(buf->filename);
 	struct stat rst;
 	if (stat(iopath, &rst) != 0) {
@@ -843,11 +827,7 @@ static int preSaveCheck(struct buffer *buf) {
 			"File has changed on disk since it was read. Save anyway? (y or n)");
 }
 
-/* Writing to a file the buffer holds no record of -- a Save As target,
- * the first save of a buffer that has no file, or a "(New file)" that
- * something else has since created -- would destroy contents the user
- * has never seen.  Ask first, as Emacs's write-file does.  Returns 1
- * to proceed with the save, 0 to abandon it. */
+/* Returns 1 to proceed with the save, 0 to abandon it. */
 static int confirmOverwrite(const char *filename) {
 	char *iopath = expandTilde(filename);
 	struct stat st;
@@ -1377,8 +1357,7 @@ static int insertFileAtPathBody(struct buffer *buf, const char *path,
 	}
 
 	/* Load into a temporary buffer so we can validate before
-	 * modifying the real buffer.  Split on newlines exactly as
-	 * editorOpen does, so tmpbuf holds the normal representation. */
+	 * modifying the real buffer. */
 	struct buffer *tmpbuf = newBuffer();
 	bufferResetRows(tmpbuf);
 
@@ -1399,14 +1378,9 @@ static int insertFileAtPathBody(struct buffer *buf, const char *path,
 	}
 
 	/* emil_getline returns -1 at end of file, on a read error and on
-	 * an allocation failure alike, and its fgets/strlen stop at a NUL
+	 * an allocation failure, and its fgets/strlen stop at a NUL
 	 * the pre-scan missed (the pre-scan's own read failed, or the file
-	 * changed between the two passes).  Any of those would insert
-	 * part of the file as if it were all of it.  So the insert goes
-	 * ahead only if the stream reached end of file without error and
-	 * every byte it read is accounted for in a row.  A stream that
-	 * cannot report its position (not a regular file) skips the last
-	 * check. */
+	 * changed between the two passes). */
 	long read_pos = ftell(fp);
 	int read_whole = !ferror(fp) && feof(fp) &&
 			 (read_pos < 0 || read_pos == consumed);
@@ -1434,13 +1408,6 @@ static int insertFileAtPathBody(struct buffer *buf, const char *path,
 	int lines_inserted = bufferLineCount(tmpbuf);
 
 	if (lines_inserted > 0) {
-		/* C-x i inserts whole lines: the file's last line stays
-			 * a line of its own rather than merging with the text
-			 * at point, and the row already at point keeps its
-			 * content on a row below the insertion.  So the byte
-			 * block always ends in a newline, whether or not the
-			 * file did.  Insert position is (0, buf->cy), the start
-			 * of the current row. */
 		int saved_cy = buf->cy;
 
 		size_t rawlen = 0;

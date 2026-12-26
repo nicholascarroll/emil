@@ -44,7 +44,9 @@ void killSexp(int count);
 void killParagraph(int count);
 void markParagraph(void);
 
-void transposeSentences(int uarg);
+void transposeLines(int uarg);
+void transposeSentences(void);
+void transposeParagraphs(void);
 
 void zapToChar(int uarg);
 void zapUpToChar(int uarg);

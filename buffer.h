@@ -89,18 +89,10 @@ void clampPositions(struct buffer *buf);
  *
  * ---- Cursor position ----
  *
- * A cursor byte offset is likewise legal only at the start of a
- * character or at end of line -- never inside a multibyte character.
- * clampPositions enforces that after every command, so the many places
- * that move a cursor need not each remember to snap.
+ * A cursor byte offset is legal only at the start of a character or at
+ * end of line. 
  *
- * Both invariants hold at every public API boundary, not at every
- * instant.  Construction and whole-array reload may pass through zero
- * rows internally provided no caller can observe it; bufferResetRows
- * exists for exactly that and its callers must restore the invariant
- * before returning. */
-
-/* The offset space is exactly the byte string rowsToString() produces:
+ * The offset space is the byte string rowsToString() produces:
  *
  *     row[0] "\n" row[1] "\n" ... "\n" row[N-1]
  *

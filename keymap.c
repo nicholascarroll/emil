@@ -64,6 +64,8 @@ void setupCommands(void) {
 		{ "replace-regexp", replaceRegex },
 		{ "replace-string", replaceString },
 		{ "revert-buffer", revert },
+		{ "transpose-sentences", transposeSentences },
+		{ "transpose-paragraphs", transposeParagraphs },
 		{ "visual-line-mode", toggleVisualLineMode },
 		{ "whitespace-mode", toggleWhitespaceMode },
 		{ "version", editorVersion },
@@ -278,7 +280,7 @@ int resolveBinding(int key) {
 		case KEY_CTRL('x'):
 			return CMD_SWAP_MARK;
 		case KEY_CTRL('t'):
-			return CMD_TRANSPOSE_SENTENCES;
+			return CMD_TRANSPOSE_LINES;
 		case 'b':
 		case 'B':
 		case KEY_CTRL('b'):
@@ -307,6 +309,13 @@ int resolveBinding(int key) {
 		case 'e':
 		case 'E':
 			return CMD_MACRO_EXEC;
+		case 't':
+		case 'T':
+			return CMD_TRANSPOSE_SENTENCES;
+		/* C-x M-t */
+		case KEY_META('t'):
+		case KEY_META('T'):
+			return CMD_TRANSPOSE_PARAGRAPHS;
 		case 'z':
 		case 'Z':
 			return CMD_SUSPEND;
@@ -771,8 +780,14 @@ static int dispatchEdit(int c, int uarg) {
 		else
 			transposeChars(uarg);
 		return 1;
+	case CMD_TRANSPOSE_LINES:
+		transposeLines(uarg);
+		return 1;
 	case CMD_TRANSPOSE_SENTENCES:
-		transposeSentences(uarg);
+		transposeSentences();
+		return 1;
+	case CMD_TRANSPOSE_PARAGRAPHS:
+		transposeParagraphs();
 		return 1;
 	case CMD_ZAP_TO_CHAR:
 		zapToChar(uarg);

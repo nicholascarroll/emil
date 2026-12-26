@@ -146,7 +146,7 @@ Move cursor forward s-expression (a word or parenthesised string).
 .It Cm C-M-b
 Move cursor backward s-expression.
 .It Cm M-a
-Move cursor backward sentence.
+Move cursor backward sentence (with linefeed treated as a sentence boundary)
 .It Cm M-e
 Move cursor forward sentence.
 .It Cm M-{
@@ -217,21 +217,21 @@ Zap up to char: Kill up to but not including the specified character.
 Transpose characters.
 With
 .Cm M-- ,
-drag the character before the cursor backward instead.
+drag the character behind the cursor backward instead.
 .It Cm M-t
-Transpose words.
+Transpose words. 
 With
 .Cm M-- ,
-drag the word before the cursor backward instead.
+drag the word behind the cursor backward instead.
 .It Cm C-x C-t
-Transpose sentences.
+Transpose lines; move the cursor down, dragging the line above down with it. 
 With
 .Cm M-- ,
-drag the sentence before the cursor backward instead.
-.It Cm C-u
-Universal Prefix: Followed by a number it repeats the succeeding command.
-.It Cm M--
-Reverse modifier: Makes the next yank pop, transpose, or word case command act in the opposite direction. Ignored by other commands.
+move the cursor up, pushing the line above up with it. 
+.It Cm C-x t
+Transpose sentences. 
+.It Cm C-x M-t
+Transpose paragraphs.
 .It Cm C-j
 Insert newline and indent (match previous line).
 .It Cm C-o
@@ -371,7 +371,7 @@ Replace string interactively.
 Replace all occurrences (non-interactive).
 .It Cm M-x replace-regexp
 Replace using regular expressions.  Acts on the region while the region is active, and otherwise from
-point to the end of the buffer.
+cursor to the end of the buffer.
 .Ql ^
 and
 .Ql $
@@ -454,6 +454,11 @@ Replace using regular expressions.
 Replace literal strings.
 .It Cm revert-buffer
 Revert buffer from file on disk.
+.It Cm transpose-sentences
+Move the cursor forward past the end of the sentence it is on, dragging with it the sentence that began behind the cursor. 
+Linefeed is treated as a sentence boundary. 
+.It Cm transpose-paragraphs
+Move the cursor down past the paragraph below it, dragging the paragraph the cursor was on or under with it.
 .It Cm visual-line-mode
 Toggle line wrapping.
 .It Cm whitespace-mode

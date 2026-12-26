@@ -1,4 +1,6 @@
 ## [Unreleased]
+- Fixed keystroke macro bug #168
+- Transpose lines and paragraphs
 - Relicensed files original to emil from MIT to 0BSD.
 - New whitespace-mode
 - #146 `M-.` looks up a hyphenated symbol first, then the part under the cursor.

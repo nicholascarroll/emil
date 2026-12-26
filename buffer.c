@@ -615,7 +615,7 @@ char *leftTruncate(const char *s, int max_width) {
 		return xstrdup(s);
 
 	/* With no room for "...", keep the bare rightmost characters
-	 * that fit; otherwise the tail budget is what "..." leaves. */
+	 * that fit. */
 	const char *pre = (max_width > 3) ? "..." : "";
 	int budget = (max_width > 3) ? max_width - 3 : max_width;
 	int i = utf8DropToFit(u, len, budget);

@@ -71,18 +71,18 @@ emil file.txt
 
 ### Essential Commands
 
-| Action                 | Command             |
-| ---------------------- | ------------------- |
-| Open file              | `Ctrl-x Ctrl-f`     |
-| Save file              | `Ctrl-x Ctrl-s`     |
-| Quit emil              | `Ctrl-x Ctrl-c`     |
-| Mark (to select text)  | `Ctrl-Space`        |
-| Cut                    | `Ctrl-w`            |
-| Copy                   | `Alt-w` or `Ctrl-c` |
-| Paste                  | `Ctrl-y`            |
-| Undo                   | `Ctrl-_`            |
-| Search                 | `Ctrl-s`            |
-| Cancel                 | `Ctrl-g`            |
+| Action                | Command         |
+| --------------------- | ----------------|
+| Open file             | `Ctrl-x Ctrl-f` |
+| Save file             | `Ctrl-x Ctrl-s` |
+| Quit emil             | `Ctrl-x Ctrl-c` |
+| Mark (to select text) | `Ctrl-Space`    |
+| Cut                   | `Ctrl-w`        |
+| Copy                  | `Alt-w`         |
+| Paste                 | `Ctrl-y`        |
+| Undo                  | `Ctrl-_`        |
+| Search                | `Ctrl-s`        |
+| Cancel                | `Ctrl-g`        |
 
 For the complete command reference, see the man page:
 
@@ -162,7 +162,7 @@ Selections larger than  74,993 bytes are not sent to the clipboard and a status 
 
 ## Editing Large Files
 
-`emil` is not designed for editing files larger than 1 GiB and will refuse to open them. A very large file filled with only very short lines will consume a large amount of memory. On extremely long lines typing will be slow (but mitigated by keyboard bursting). 
+`emil` is not designed for editing files larger than 1 GiB and will refuse to open them. A very large file filled with only very short lines will consume a large amount of memory. On extremely long lines typing will be slow (but mitigated by keyboard bursting). Kill/delete of large regions is slow.
 
 
 ## Internals

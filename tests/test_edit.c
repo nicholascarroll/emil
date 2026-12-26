@@ -660,22 +660,12 @@ void test_transpose_words_reverse_needs_two_words(void) {
 	TEST_ASSERT_EQUAL_INT(5, buf->cx);
 }
 
-/* M-- C-x C-t at "One. Two.|" drags the second sentence back past the
- * first, point after the dragged sentence. */
-void test_transpose_sentences_reverse(void) {
-	struct buffer *buf = make_test_buffer("Alpha one. Beta two.");
-	buf->cx = 20; /* end of line, after the second sentence */
-	transposeSentences(UARG_REVERSE);
-	TEST_ASSERT_EQUAL_STRING(" Beta two.Alpha one.", row_str(buf, 0));
-}
 
-/* Forward baseline for the sentence layout above, for symmetry: the
- * gap travels with the second segment in both directions. */
-void test_transpose_sentences_forward_baseline(void) {
+void test_transpose_sentences(void) {
 	struct buffer *buf = make_test_buffer("Alpha one. Beta two.");
 	buf->cx = 11; /* start of "Beta" */
-	transposeSentences(0);
-	TEST_ASSERT_EQUAL_STRING(" Beta two.Alpha one.", row_str(buf, 0));
+	transposeSentences();
+	TEST_ASSERT_EQUAL_STRING("Beta two. Alpha one.", row_str(buf, 0));
 }
 
 /* M-- M-u upcases the word before point without moving point. */
@@ -843,8 +833,7 @@ int main(void) {
 	RUN_TEST(test_transpose_words_reverse);
 	RUN_TEST(test_transpose_words_reverse_from_gap);
 	RUN_TEST(test_transpose_words_reverse_needs_two_words);
-	RUN_TEST(test_transpose_sentences_reverse);
-	RUN_TEST(test_transpose_sentences_forward_baseline);
+	RUN_TEST(test_transpose_sentences);
 	RUN_TEST(test_upcase_word_reverse);
 	RUN_TEST(test_upcase_word_forward_moves_point);
 	RUN_TEST(test_downcase_capitalize_word_reverse);
