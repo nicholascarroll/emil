@@ -1,4 +1,4 @@
-## [Unreleased]
+## [1.1.0] - 2026-12-26
 - Regex search treats long runs of repeat operators as invalid
 - Rectangle copy/kill refuses oversized rectangles instead of crashing
 - Improved save behaviour for files having modification time zero (Unix Epoc)
@@ -6,7 +6,7 @@
 - Transpose lines and paragraphs
 - Relicensed files original to emil from MIT to 0BSD.
 - New whitespace-mode
-- #146 `M-.` looks up a hyphenated symbol first, then the part under the cursor.
+- #146 `M-.` looks up a hyphenated symbol first, then the part under the cursor
 - #148 Fixed display of combining marks at screen edge.
 - #149 Word wrap: Nano-style display of lines exacty screen width.
 - #151 File save: more robust handling of stat() failure
