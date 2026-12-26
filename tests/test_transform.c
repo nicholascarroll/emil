@@ -9,6 +9,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <fcntl.h>
+#include <signal.h>
 #include <unistd.h>
 
 /* ---- Upcase ---- */
@@ -337,6 +338,9 @@ int main(void) {
 	RUN_TEST(test_transpose_chars_empty);
 	RUN_TEST(test_transpose_chars_truncated_lead);
 #ifndef EMIL_DISABLE_SHELL
+	/* main.c ignores SIGPIPE; match that, since a command may exit
+	 * without reading the region it is sent. */
+	signal(SIGPIPE, SIG_IGN);
 	/* While a shell command runs the editor watches the terminal,
 	 * fd 0, for C-g.  Give it an fd 0 with nothing on it. */
 	{

@@ -875,13 +875,17 @@ void transposeSentences(void) {
 	int a_len, gap_len, b_len;
 	uint8_t *a_text = collectRegionText(E.buf, a_start_x, a_start_y,
 					    a_end_x, a_end_y, &a_len);
-	/* Figure out the gap_len */
+	/* The gap is the newline if A ends its line, otherwise up to two
+	 * spaces (none after e.g. a CJK full stop). */
 	erow *row = &E.buf->row[a_end_y];
-	if (row->chars[a_end_x + 1] == ' ') {
-		gap_len = 2;
-	} else {
+	if (a_end_x >= row->size) {
 		gap_len = 1;
-	};
+	} else {
+		gap_len = 0;
+		while (gap_len < 2 && a_end_x + gap_len < row->size &&
+		       row->chars[a_end_x + gap_len] == ' ')
+			gap_len++;
+	}
 
 	uint8_t *b_text = collectRegionText(E.buf, a_end_x, a_end_y, b_end_x,
 					    b_end_y, &b_len);

@@ -345,7 +345,7 @@ Open rectangle (insert whitespace).
 .El
 .Ss Macros
 Keyboard macros record a sequence of keystrokes for later playback.
-Macros cannot be viewed, edited, exported nor saved.
+Macros cannot be viewed, edited, exported, imported nor saved.
 The commands Find File and Save File cannot be executed by macros.
 .Bl -tag -width Ds
 .It Cm C-x (
@@ -353,9 +353,9 @@ Start recording macro.
 .It Cm C-x )
 Stop recording macro.
 .It Cm C-x e
-Execute last macro.
+Execute macro.
 .It Cm C-u C-x e
-Execute last macro N times.
+Repeat execute macro.
 .El
 .Ss Search and Replace
 .Bl -tag -width Ds
@@ -430,7 +430,7 @@ Build the tags file with
 .It Cm M-,
 Jump back from symbol definition.
 .It Cm M-`
-Toggle header and body
+toggle header and implementation file (find-other-file)
 .El
 .Ss Named Commands
 The following commands are available via
@@ -444,6 +444,9 @@ Insert contents of another file at cursor.
 Change working directory.
 .It Cm diff-buffer-with-file
 Show unsaved changes.
+.It Cm find-other-file
+Toggle header and implementation for the following programming languages: C (.h, .c), C++ (.h, .cc), Objective-C (.h, .m)
+Ada (.adh, .ads), PL/SQL (.pks, .pkb).
 .It Cm isearch-forward-regexp
 Incremental regex search forward.
 .It Cm query-replace
@@ -460,7 +463,7 @@ Linefeed is treated as a sentence boundary.
 .It Cm transpose-paragraphs
 Move the cursor down past the paragraph below it, dragging the paragraph the cursor was on or under with it.
 .It Cm visual-line-mode
-Toggle line wrapping.
+Toggle word wrap.
 .It Cm whitespace-mode
 Toggle display of whitespace characters: TAB ⇥ ; LINE FEED ↵ ; SPACE ⬫ ; NO-BREAK SPACE ⬪ ; other Unicode space ⬗ ; blank character that is not a space ⬖ ; LINE SEPARATOR ⬙ ; PARAGRAPH SEPARATOR ⬘ .
 A character in the text that is itself one of these marks is shown in reverse video.

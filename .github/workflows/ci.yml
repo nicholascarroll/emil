@@ -346,7 +346,7 @@ jobs:
           path: emil.wasm
           if-no-files-found: error
 
-  # Advisory only.  Cross-builds the editor for Genode on x86_64 with
+  # Cross-builds the editor for Genode on x86_64 with
   # goa, against the Genode libc and posix APIs pulled from
   # depot.genode.org, then runs it on base-linux -- a whole Genode
   # system as ordinary Linux processes, so no QEMU, hardware or display.
@@ -364,7 +364,6 @@ jobs:
   # -Wpedantic rejects under -std=c99.
   genode:
     runs-on: ubuntu-latest
-    continue-on-error: true
     env:
       GOA_DIR: ${{ github.workspace }}/.goa
     steps:
@@ -674,11 +673,10 @@ jobs:
           ls -la /dev/kvm 2>/dev/null || echo "(no /dev/kvm -- TCG, slow)"
           qemu-system-x86_64 --version | head -1 || true
 
-  # Advisory only.  Runs the editor's unit suites on Asterinas, a Linux
+  # Runs the editor's unit suites on Asterinas, a Linux
   # ABI-compatible OS kernel written in Rust, booted under QEMU.
   asterinas:
     runs-on: ubuntu-latest
-    continue-on-error: true
     timeout-minutes: 60
     container:
       # Must be kept in step with ASTER_REF below: the initramfs is

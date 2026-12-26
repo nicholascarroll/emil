@@ -726,6 +726,29 @@ void test_transpose_reverse_readonly(void) {
 	buf->read_only = 0;
 }
 
+/* A CJK full stop has no space after it, so there is no gap to move:
+ * moving one byte anyway split the next character. */
+void test_transpose_sentences_cjk_no_gap(void) {
+	struct buffer *buf = make_test_buffer(
+		"\xe4\xb8\x80\xe3\x80\x82\xe4\xba\x8c\xe3\x80\x82");
+	buf->cx = 6;
+	transposeSentences();
+	TEST_ASSERT_EQUAL_STRING(
+		"\xe4\xba\x8c\xe3\x80\x82\xe4\xb8\x80\xe3\x80\x82",
+		row_str(buf, 0));
+}
+
+/* Sentence A ending its line used to read past the end of the row.
+ * `make sanitize` reports that read whatever the byte there holds. */
+void test_transpose_sentences_across_lines(void) {
+	const char *lines[] = { "one", "\xc3\xa9 two." };
+	struct buffer *buf = make_test_buffer_lines(lines, 2);
+	buf->cy = 1;
+	transposeSentences();
+	TEST_ASSERT_EQUAL_STRING("\xc3\xa9 two.", row_str(buf, 0));
+	TEST_ASSERT_EQUAL_STRING("one", row_str(buf, 1));
+}
+
 void setUp(void) {
 	initTestEditor();
 }
@@ -834,6 +857,8 @@ int main(void) {
 	RUN_TEST(test_transpose_words_reverse_from_gap);
 	RUN_TEST(test_transpose_words_reverse_needs_two_words);
 	RUN_TEST(test_transpose_sentences);
+	RUN_TEST(test_transpose_sentences_cjk_no_gap);
+	RUN_TEST(test_transpose_sentences_across_lines);
 	RUN_TEST(test_upcase_word_reverse);
 	RUN_TEST(test_upcase_word_forward_moves_point);
 	RUN_TEST(test_downcase_capitalize_word_reverse);

@@ -55,21 +55,22 @@ static int uargScale(int uarg) {
 
 void setupCommands(void) {
 	static struct command commands[] = {
-		{ "insert-char", insertCharHex },
-		{ "insert-file", insertFile },
 		{ "cd", changeDirectory },
 		{ "diff-buffer-with-file", diffBufferWithFile },
+		{ "find-other-file", toggleHeaderBody },
+		{ "insert-char", insertCharHex },
+		{ "insert-file", insertFile },
 		{ "isearch-forward-regexp", regexFind },
 		{ "query-replace", queryReplace },
 		{ "replace-regexp", replaceRegex },
 		{ "replace-string", replaceString },
 		{ "revert-buffer", revert },
-		{ "transpose-sentences", transposeSentences },
 		{ "transpose-paragraphs", transposeParagraphs },
+		{ "transpose-sentences", transposeSentences },
 		{ "visual-line-mode", toggleVisualLineMode },
-		{ "whitespace-mode", toggleWhitespaceMode },
-		{ "version", editorVersion },
 		{ "view-register", viewRegister },
+		{ "version", editorVersion },
+		{ "whitespace-mode", toggleWhitespaceMode },
 	};
 
 	E.cmd = commands;
