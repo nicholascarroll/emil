@@ -17,6 +17,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
+#include <utime.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 
@@ -382,7 +383,7 @@ void test_save_invalid_utf8_refused(void) {
 
 /* ---- Saving over a file the buffer knows nothing of ----
  *
- * A buffer opened from a file records what it found (open_mtime), and
+ * A buffer opened from a file records what it found (stat_recorded), and
  * the pre-save check compares against that.  A buffer with no such
  * record -- the target of C-x C-w, a buffer that has no file yet, a
  * "(New file)" -- used to write straight over whatever was at the path,
@@ -503,6 +504,27 @@ void test_save_as_over_existing_file_accepted_writes(void) {
 
 	TEST_ASSERT_EQUAL_STRING("mine\n", owRead("b"));
 	ASSERT_SAME_PATH(b, buf->filename);
+	TEST_ASSERT_FALSE(buf->dirty);
+	owTeardown();
+}
+
+/* An mtime of 0 is a real timestamp, not "no record": saving an
+ * unchanged epoch-dated file must not ask. */
+void test_save_file_with_epoch_mtime_does_not_ask(void) {
+	owSetup();
+	char a[PATH_MAX];
+	owWrite("a", "mine\n");
+	owPath(a, sizeof(a), "a");
+	struct utimbuf epoch = { 0, 0 };
+	TEST_ASSERT_EQUAL_INT(0, utime(a, &epoch));
+	struct buffer *scratch = make_test_buffer(NULL);
+	struct buffer *buf = findFileTyping(a);
+	TEST_ASSERT(buf != scratch);
+	markBufferDirty(buf);
+
+	/* A stray prompt would read "n" and abandon the save. */
+	pressWithKeys(CMD_SAVE, NULL, 0);
+
 	TEST_ASSERT_FALSE(buf->dirty);
 	owTeardown();
 }
@@ -939,6 +961,7 @@ int main(void) {
 	RUN_TEST(test_save_as_over_existing_file_declined_keeps_it);
 	RUN_TEST(test_save_as_over_existing_file_accepted_writes);
 	RUN_TEST(test_save_as_to_a_new_name_does_not_ask);
+	RUN_TEST(test_save_file_with_epoch_mtime_does_not_ask);
 	RUN_TEST(test_first_save_of_unnamed_buffer_over_existing_file_asks);
 	RUN_TEST(test_lf_name_existing);
 	RUN_TEST(test_esc_name_existing);

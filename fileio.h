@@ -22,10 +22,9 @@ struct config;
 enum lockResult {
 	LOCK_ACQUIRED = 0,
 	LOCK_CONFLICT = -1,    /* held by another process; retry */
-LOCK_RETRY = -2,	       /* interrupted (EINTR); retry */
+	LOCK_RETRY = -2,       /* interrupted (EINTR); retry */
 	LOCK_UNAVAILABLE = -3, /* ENOENT, ENOLCK, ...; never retry */
-}
-;
+};
 
 int probeLock(const char *filename);
 int lockFile(struct buffer *bufr, const char *filename);

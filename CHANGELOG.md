@@ -1,4 +1,5 @@
 ## [Unreleased]
+- Improved save behaviour for files having modification time zero (Unix Epoc)
 - Fixed keystroke macro bug #168
 - Transpose lines and paragraphs
 - Relicensed files original to emil from MIT to 0BSD.

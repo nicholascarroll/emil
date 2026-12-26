@@ -141,9 +141,10 @@ struct buffer {
 	/* Only used for equality comparison with stat().st_mtime.
 	 * Safe across the 2038 boundary.  Do NOT do arithmetic on
 	 * this field. */
-	time_t open_mtime;    /* st_mtime at open/save, 0 if unset */
+	int stat_recorded;    /* 1 if open_mtime and open_size are set */
+	time_t open_mtime;    /* st_mtime at open/save */
 	off_t open_size;      /* st_size at the same moment; only
-	                       * meaningful when open_mtime != 0.
+	                       * meaningful when stat_recorded.
 	                       * st_mtime is whole seconds, so a write
 	                       * in the load's second is invisible to
 	                       * it alone. */

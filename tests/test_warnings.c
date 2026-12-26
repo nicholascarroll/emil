@@ -666,7 +666,7 @@ void test_revert_clears_external_mod(void) {
 /* releaseLock used to zero open_mtime unconditionally.  markBufferClean
  * calls it on the dirty->clean edge, which a plain run of C-_ back to
  * the start of the session reaches -- and checkFileModified's job 1 is
- * gated on open_mtime != 0, so external-modification detection went
+ * gated on that value, so external-modification detection went
  * permanently dead for that buffer.  The lock lifetime and the mtime
  * baseline are unrelated and must not share a reset. */
 void test_open_mtime_survives_clean_transition(void) {
@@ -675,7 +675,7 @@ void test_open_mtime_survives_clean_transition(void) {
 
 	struct buffer *b = make_test_buffer(NULL);
 	TEST_ASSERT_EQUAL_INT(0, editorOpen(b, path));
-	TEST_ASSERT(b->open_mtime != 0);
+	TEST_ASSERT(b->stat_recorded);
 
 	/* Edit, then undo all the way back to clean. */
 	markBufferDirty(b);
@@ -684,7 +684,7 @@ void test_open_mtime_survives_clean_transition(void) {
 	TEST_ASSERT_EQUAL_INT(-1, b->lock_fd);
 
 	/* The baseline must still be there... */
-	TEST_ASSERT(b->open_mtime != 0);
+	TEST_ASSERT(b->stat_recorded);
 
 	/* ...and detection must still work. */
 	modify_externally(path);
@@ -777,7 +777,7 @@ void test_special_buffer_is_not_checked(void) {
 	struct buffer *b = make_test_buffer("output");
 	b->filename = xstrdup("*stdin*");
 	b->special_buffer = 1;
-	b->open_mtime = 1;
+	b->stat_recorded = 1;
 	b->lock_blocked_pid = 4242;
 
 	resetThrottle();

@@ -314,7 +314,7 @@ void checkFileModified(void) {
 
 	/* Job 1: mtime check. */
 	struct stat st;
-	if (E.buf->open_mtime != 0 && !E.buf->external_mod &&
+	if (E.buf->stat_recorded && !E.buf->external_mod &&
 	    timedStat(E.buf->filename, &st) == 0 &&
 	    (st.st_mtime != E.buf->open_mtime ||
 	     st.st_size != E.buf->open_size))
@@ -621,6 +621,7 @@ static int editorOpenBody(struct buffer *bufr, const char *filename) {
 		if (stat(iopath, &st) == 0) {
 			bufr->open_mtime = st.st_mtime;
 			bufr->open_size = st.st_size;
+			bufr->stat_recorded = 1;
 		}
 	}
 
@@ -806,7 +807,7 @@ fail:
 static int preSaveCheck(struct buffer *buf) {
 	if (buf->filename == NULL || buf->special_buffer)
 		return 1;
-	if (buf->open_mtime == 0)
+	if (!buf->stat_recorded)
 		return 1; /* no baseline: nothing to compare against */
 
 	char *iopath = expandTilde(buf->filename);
@@ -908,7 +909,7 @@ static void saveBuffer(int skip_backup, int confirmed) {
 
 	/* No record of the file on disk: anything there now arrived
 	 * after the buffer was opened, and is not what it holds. */
-	if (!confirmed && E.buf->open_mtime == 0 &&
+	if (!confirmed && !E.buf->stat_recorded &&
 	    !confirmOverwrite(E.buf->filename)) {
 		setStatusMessage("Save aborted.");
 		return;
@@ -1049,6 +1050,7 @@ static void saveBuffer(int skip_backup, int confirmed) {
 	if (stat(iopath, &save_st) == 0) {
 		E.buf->open_mtime = save_st.st_mtime;
 		E.buf->open_size = save_st.st_size;
+		E.buf->stat_recorded = 1;
 	}
 
 	E.buf->external_mod = 0;
@@ -1125,6 +1127,7 @@ void saveAs(void) {
 	 */
 	releaseLock(E.buf);
 
+	E.buf->stat_recorded = 0;
 	E.buf->open_mtime = 0;
 	E.buf->open_size = 0;
 	E.buf->external_mod = 0;

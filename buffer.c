@@ -211,6 +211,7 @@ struct buffer *newBuffer(void) {
 	ret->read_only = 0;
 	ret->read_only_by_lock = 0;
 	ret->lock_fd = -1;
+	ret->stat_recorded = 0;
 	ret->open_mtime = 0;
 	ret->open_size = 0;
 	ret->external_mod = 0;
