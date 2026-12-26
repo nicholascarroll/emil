@@ -307,6 +307,11 @@ void rectToRegister(void) {
 	struct text saved = E.kill;
 	E.kill = (struct text){ 0 };
 	copyRectangle();
+	if (E.kill.str == NULL) {
+		/* Refused; copyRectangle has said why. */
+		E.kill = saved;
+		return;
+	}
 	E.registers[reg].rtype = REGISTER_TEXT;
 	E.registers[reg].data.text = E.kill;
 	/* copyRectangle already set is_rectangle, rect_width, rect_height.

@@ -944,6 +944,15 @@ static uint8_t *extractRectColumns(struct buffer *buf, int topx, int topy,
 	return out;
 }
 
+/* A rectangle is held as rw * rh bytes, however little text it covers,
+ * so refuse one bigger than the largest file emil will open. */
+static int rectTooLarge(int rw, int rh) {
+	if ((uint64_t)rw * (uint64_t)rh <= EMIL_MAX_FILE_SIZE)
+		return 0;
+	setStatusMessage("Rectangle is too large.");
+	return 1;
+}
+
 void copyRectangle(void) {
 	if (markInvalid())
 		return;
@@ -953,6 +962,8 @@ void copyRectangle(void) {
 	normalizeRectCols(E.buf, &topx, &topy, &botx, &boty);
 	int rw = botx - topx;
 	int rh = (boty - topy) + 1;
+	if (rectTooLarge(rw, rh))
+		return;
 
 	clearText(&E.kill);
 	E.kill.str = extractRectColumns(E.buf, topx, topy, rw, rh);
@@ -972,14 +983,16 @@ void killRectangle(void) {
 		return;
 	normalizeRegion();
 
-	struct text saved = E.kill;
-	E.kill = (struct text){ 0 };
-
 	struct buffer *buf = E.buf;
 	int topx, topy, botx, boty;
 	normalizeRectCols(E.buf, &topx, &topy, &botx, &boty);
 	int rw = botx - topx;
 	int rh = (boty - topy) + 1;
+	if (rectTooLarge(rw, rh))
+		return;
+
+	struct text saved = E.kill;
+	E.kill = (struct text){ 0 };
 
 	/* Use full-row region so replacement text includes all content */
 	int region_endx = buf->row[boty].size;

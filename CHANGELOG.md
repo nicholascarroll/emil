@@ -1,4 +1,5 @@
 ## [Unreleased]
+- Rectangle copy/kill refuses oversized rectangles instead of crashing
 - Improved save behaviour for files having modification time zero (Unix Epoc)
 - Fixed keystroke macro bug #168
 - Transpose lines and paragraphs

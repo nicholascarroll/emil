@@ -109,6 +109,37 @@ static int run_typing(int cmd, const char *typed) {
 }
 
 /* ----------------------------------------------------------------
+ * A rectangle too large to hold
+ * ---------------------------------------------------------------- */
+
+void test_oversized_rect_is_refused(void) {
+	enum { W = 100000, H = 20001 };
+	char *wide = xmalloc(W + 1);
+	memset(wide, 'x', W);
+	wide[W] = '\0';
+	const char **lines = xmalloc(H * sizeof(*lines));
+	lines[0] = wide;
+	for (int i = 1; i < H; i++)
+		lines[i] = "short";
+	struct buffer *buf = make_test_buffer_lines(lines, H);
+	int cmds[] = { CMD_COPY_RECT, CMD_KILL_RECT };
+
+	for (int i = 0; i < 2; i++) {
+		buf->cx = W;
+		buf->cy = 0;
+		set_mark(buf, 0, H - 1);
+		E.statusmsg[0] = '\0';
+		processKeypress(cmds[i]);
+		TEST_ASSERT_EQUAL_STRING("Rectangle is too large.",
+					 E.statusmsg);
+		TEST_ASSERT_EQUAL_INT(W, buf->row[0].size);
+		TEST_ASSERT_EQUAL_STRING("short", row_str(buf, H - 1));
+	}
+	free(lines);
+	free(wide);
+}
+
+/* ----------------------------------------------------------------
  * Kill rectangle (C-x r k)
  * ---------------------------------------------------------------- */
 
@@ -810,6 +841,7 @@ int main(void) {
 	TEST_BEGIN();
 
 	/* Kill rectangle */
+	RUN_TEST(test_oversized_rect_is_refused);
 	RUN_TEST(test_kill_rect_multi_row_undo);
 	RUN_TEST(test_kill_rect_multi_row_redo);
 	RUN_TEST(test_kill_rect_short_rows_undo);
