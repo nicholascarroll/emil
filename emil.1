@@ -436,10 +436,6 @@ toggle header and implementation file (find-other-file)
 The following commands are available via
 .Cm M-x :
 .Bl -tag -width Ds
-.It Cm insert-char
-Insert a character by entering the hex of the Unicode codepoint.
-.It Cm insert-file
-Insert contents of another file at cursor.
 .It Cm cd
 Change working directory.
 .It Cm diff-buffer-with-file
@@ -447,6 +443,10 @@ Show unsaved changes.
 .It Cm find-other-file
 Toggle header and implementation for the following programming languages: C (.h, .c), C++ (.h, .cc), Objective-C (.h, .m)
 Ada (.adh, .ads), PL/SQL (.pks, .pkb).
+.It Cm insert-char
+Insert a character by entering the hex of the Unicode codepoint.
+.It Cm insert-file
+Insert contents of another file at cursor.
 .It Cm isearch-forward-regexp
 Incremental regex search forward.
 .It Cm query-replace
@@ -457,20 +457,20 @@ Replace using regular expressions.
 Replace literal strings.
 .It Cm revert-buffer
 Revert buffer from file on disk.
+.It Cm transpose-paragraphs
+Move the cursor down past the paragraph below it, dragging the paragraph the cursor was on or under with it.
 .It Cm transpose-sentences
 Move the cursor forward past the end of the sentence it is on, dragging with it the sentence that began behind the cursor. 
 Linefeed is treated as a sentence boundary. 
-.It Cm transpose-paragraphs
-Move the cursor down past the paragraph below it, dragging the paragraph the cursor was on or under with it.
+.It Cm version
+Show version info.
+.It Cm view-register
+Display contents of a register.
 .It Cm visual-line-mode
 Toggle word wrap.
 .It Cm whitespace-mode
 Toggle display of whitespace characters: TAB ⇥ ; LINE FEED ↵ ; SPACE ⬫ ; NO-BREAK SPACE ⬪ ; other Unicode space ⬗ ; blank character that is not a space ⬖ ; LINE SEPARATOR ⬙ ; PARAGRAPH SEPARATOR ⬘ .
 A character in the text that is itself one of these marks is shown in reverse video.
-.It Cm version
-Show version info.
-.It Cm view-register
-Display contents of a register.
 .El
 .Sh DEVIATIONS FROM EMACS
 .Nm
