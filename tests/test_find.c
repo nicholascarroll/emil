@@ -414,7 +414,8 @@ void test_regex_backward_bol_finds_real_match(void) {
 	clearKeys();
 
 	TEST_ASSERT_EQUAL_INT(0, E.buf->cy);
-	TEST_ASSERT_EQUAL_INT(0, E.buf->cx); /* was 2: last restart under limit */
+	TEST_ASSERT_EQUAL_INT(0,
+			      E.buf->cx); /* was 2: last restart under limit */
 
 	freeMinibuffer();
 	cleanupTestEditor();
@@ -427,12 +428,198 @@ void setUp(void) {
 void tearDown(void) {
 }
 
+/* Column C-s (with 'uarg') lands on, searching 'line' from the start; -1 if no match. */
+static int searchColumn(const char *line, const char *query, int uarg) {
+	initTestEditor();
+	makeMinibuffer();
+	const char *lines[] = { "", line };
+	make_test_buffer_lines(lines, 2);
+
+	int keys[64];
+	int n = 0;
+	for (const char *p = query; *p; p++)
+		keys[n++] = (unsigned char)*p;
+	keys[n++] = '\r';
+	scriptKeys(keys, n);
+	E.uarg = uarg;
+	muteStdout();
+	processKeypress(CMD_ISEARCH);
+	unmuteStdout();
+	clearKeys();
+
+	/* The cursor stays on the last partial match when a later key fails,
+	 * so ask whether the whole query matched. */
+	int col = E.buf->cy == 1 && E.buf->match ? E.buf->cx : -1;
+	freeMinibuffer();
+	cleanupTestEditor();
+	return col;
+}
+
+/* Length in bytes of the first fuzzy match, as highlighted. */
+static void fuzzy_match_is(const char *line, const char *query, int len) {
+	initTestEditor();
+	makeMinibuffer();
+	const char *lines[] = { "", line };
+	make_test_buffer_lines(lines, 2);
+
+	int keys[64];
+	int n = 0;
+	for (const char *p = query; *p; p++)
+		keys[n++] = (unsigned char)*p;
+	keys[n++] = '\r';
+	scriptKeys(keys, n);
+	E.uarg = 4;
+	muteStdout();
+	processKeypress(CMD_ISEARCH);
+	unmuteStdout();
+	clearKeys();
+	TEST_ASSERT_EQUAL_INT(len, E.buf->match_len);
+	freeMinibuffer();
+	cleanupTestEditor();
+}
+
+void test_search_default_is_exact(void) {
+	TEST_ASSERT_EQUAL_INT(4, searchColumn("Foo foo", "foo", 0));
+	TEST_ASSERT_EQUAL_INT(8, searchColumn("foo_bar foobar", "foobar", 0));
+}
+
+void test_fuzzy_ignores_naming_style(void) {
+	const char *names[] = { "errorcount",  "errorCount",  "ErrorCount",
+				"error_count", "error-count", "ERROR_COUNT" };
+	for (int i = 0; i < 6; i++)
+		for (int k = 0; k < 6; k++) {
+			char line[32];
+			snprintf(line, sizeof(line), "a %s", names[i]);
+			TEST_ASSERT_EQUAL_INT(2,
+					      searchColumn(line, names[k], 4));
+		}
+}
+
+void test_fuzzy_spaces_accents_quotes(void) {
+	TEST_ASSERT_EQUAL_INT(0, searchColumn("port \t  = 80", "port = 80", 4));
+	TEST_ASSERT_EQUAL_INT(2, searchColumn("a r\xc3\xa9sum\xc3\xa9",
+					      "resume", 4));
+	TEST_ASSERT_EQUAL_INT(2, searchColumn("a resume",
+					      "r\xc3\xa9sum\xc3\xa9", 4));
+	TEST_ASSERT_EQUAL_INT(0, searchColumn("don\xe2\x80\x99t", "don't", 4));
+	TEST_ASSERT_EQUAL_INT(0, searchColumn("a\xc2\xa0z", "a z", 4));
+}
+
+void test_fuzzy_any_dash_or_quote(void) {
+	/* en dash, em dash, hyphen-minus */
+	TEST_ASSERT_EQUAL_INT(0, searchColumn("a \xe2\x80\x93 b", "a - b", 4));
+	TEST_ASSERT_EQUAL_INT(0,
+			      searchColumn("yes\xe2\x80\x94no", "yes-no", 4));
+	TEST_ASSERT_EQUAL_INT(0,
+			      searchColumn("yes-no", "yes\xe2\x80\x94no", 4));
+	TEST_ASSERT_EQUAL_INT(2, searchColumn("x 'hi'", "\"hi\"", 4));
+	TEST_ASSERT_EQUAL_INT(2, searchColumn("x \xe2\x80\x9chi\xe2\x80\x9d",
+					      "'hi'", 4));
+}
+
+void test_fuzzy_spaces_and_invisibles(void) {
+	/* narrow no-break space, ideographic space */
+	TEST_ASSERT_EQUAL_INT(0, searchColumn("a\xe2\x80\xaf"
+					      "b",
+					      "a b", 4));
+	TEST_ASSERT_EQUAL_INT(0, searchColumn("a\xe3\x80\x80"
+					      "b",
+					      "a b", 4));
+	/* zero-width space, soft hyphen, byte order mark */
+	TEST_ASSERT_EQUAL_INT(0, searchColumn("fo\xe2\x80\x8bo", "foo", 4));
+	TEST_ASSERT_EQUAL_INT(0, searchColumn("fo\xc2\xado", "foo", 4));
+	TEST_ASSERT_EQUAL_INT(3, searchColumn("\xef\xbb\xbf"
+					      "foo",
+					      "foo", 4));
+	TEST_ASSERT_EQUAL_INT(0, searchColumn("foo", "fo\xe2\x80\x8bo", 4));
+	TEST_ASSERT_EQUAL_INT(0, searchColumn("a \xe2\x80\x8b b", "a b", 4));
+}
+
+void test_fuzzy_keeps_leading_joiner_and_word_breaks(void) {
+	TEST_ASSERT_EQUAL_INT(6, searchColumn("count _count", "_count", 4));
+	TEST_ASSERT_EQUAL_INT(12, searchColumn("error count errorcount",
+					       "errorcount", 4));
+}
+
+void test_fuzzy_ignores_combining_accents(void) {
+	/* "resume" with U+0301 after each e */
+	const char *nfd = "re\xcc\x81sume\xcc\x81";
+	TEST_ASSERT_EQUAL_INT(0, searchColumn(nfd, "resume", 4));
+	TEST_ASSERT_EQUAL_INT(0, searchColumn(nfd, "r\xc3\xa9sum\xc3\xa9", 4));
+	TEST_ASSERT_EQUAL_INT(0, searchColumn("r\xc3\xa9sum\xc3\xa9", nfd, 4));
+	/* The match, and so the highlight, takes in the last accent */
+	fuzzy_match_is(nfd, "resume", (int)strlen(nfd));
+}
+
+void test_fuzzy_double_hyphen_is_long_dash(void) {
+	const char *em = "yes \xe2\x80\x94 no";
+	const char *en = "yes \xe2\x80\x93 no";
+	TEST_ASSERT_EQUAL_INT(0, searchColumn(em, "yes -- no", 4));
+	TEST_ASSERT_EQUAL_INT(0, searchColumn(en, "yes -- no", 4));
+	TEST_ASSERT_EQUAL_INT(0, searchColumn("yes -- no", em, 4));
+	TEST_ASSERT_EQUAL_INT(0,
+			      searchColumn("yes\xe2\x80\x94no", "yes--no", 4));
+	TEST_ASSERT_EQUAL_INT(2, searchColumn("x --help", "--help", 4));
+}
+
+void test_fuzzy_joiners_optional_only_inside_words(void) {
+	TEST_ASSERT_EQUAL_INT(-1, searchColumn("int i = 0;", "i--", 4));
+	TEST_ASSERT_EQUAL_INT(4, searchColumn("int i--;", "i--", 4));
+	TEST_ASSERT_EQUAL_INT(-1, searchColumn("a = b;", "a-", 4));
+	TEST_ASSERT_EQUAL_INT(-1, searchColumn("pages 1020", "10-20", 4));
+	TEST_ASSERT_EQUAL_INT(-1, searchColumn("pages 10-20", "1020", 4));
+	TEST_ASSERT_EQUAL_INT(6, searchColumn("pages 10-20", "10-20", 4));
+	TEST_ASSERT_EQUAL_INT(0, searchColumn("utf8_decode", "utf8Decode", 4));
+	TEST_ASSERT_EQUAL_INT(0, searchColumn("a_b", "a_", 4));
+	/* Recovers after "error_" fails part way through typing */
+	TEST_ASSERT_EQUAL_INT(0, searchColumn("errorCount", "error_count", 4));
+}
+
+void test_fuzzy_space_optional_next_to_punctuation(void) {
+	const char *forms[] = { "max = 10", "max= 10", "max =10", "max=10",
+				"max  =\t10" };
+	for (int i = 0; i < 5; i++)
+		for (int k = 0; k < 5; k++) {
+			if (k == 4)
+				continue; /* a tab can't be typed here */
+			TEST_ASSERT_EQUAL_INT(0, searchColumn(forms[i],
+							      forms[k], 4));
+		}
+	TEST_ASSERT_EQUAL_INT(0, searchColumn("f( a, b )", "f(a,b)", 4));
+	TEST_ASSERT_EQUAL_INT(0, searchColumn("f(a,b)", "f( a, b )", 4));
+	TEST_ASSERT_EQUAL_INT(0, searchColumn("a-b", "a - b", 4));
+	TEST_ASSERT_EQUAL_INT(0, searchColumn("a - b", "a-b", 4));
+	TEST_ASSERT_EQUAL_INT(0, searchColumn("a- b", "a-b", 4));
+	TEST_ASSERT_EQUAL_INT(0, searchColumn("a -b", "a-b", 4));
+	TEST_ASSERT_EQUAL_INT(0, searchColumn("yes\xe2\x80\x94no", "yes -- no",
+					      4));
+	TEST_ASSERT_EQUAL_INT(0, searchColumn("yes -- no", "yes\xe2\x80\x94no",
+					      4));
+	/* Still required between words, and nothing else is dropped */
+	TEST_ASSERT_EQUAL_INT(-1, searchColumn("intx", "int x", 4));
+	TEST_ASSERT_EQUAL_INT(-1, searchColumn("int x", "intx", 4));
+	TEST_ASSERT_EQUAL_INT(-1, searchColumn("foo_bar", "foo _bar", 4));
+	TEST_ASSERT_EQUAL_INT(-1, searchColumn("foo _bar", "foo_bar", 4));
+	TEST_ASSERT_EQUAL_INT(-1, searchColumn("a b", "a-b", 4));
+	TEST_ASSERT_EQUAL_INT(-1, searchColumn("ab", "a -b", 4));
+}
+
 int main(void) {
 	TEST_BEGIN();
 
 	RUN_TEST(test_reverse_search_goes_backward);
 	RUN_TEST(test_reverse_search_previous_row_takes_last_match);
 	RUN_TEST(test_forward_search_repeat_advances);
+	RUN_TEST(test_search_default_is_exact);
+	RUN_TEST(test_fuzzy_ignores_naming_style);
+	RUN_TEST(test_fuzzy_spaces_accents_quotes);
+	RUN_TEST(test_fuzzy_any_dash_or_quote);
+	RUN_TEST(test_fuzzy_spaces_and_invisibles);
+	RUN_TEST(test_fuzzy_keeps_leading_joiner_and_word_breaks);
+	RUN_TEST(test_fuzzy_ignores_combining_accents);
+	RUN_TEST(test_fuzzy_double_hyphen_is_long_dash);
+	RUN_TEST(test_fuzzy_joiners_optional_only_inside_words);
+	RUN_TEST(test_fuzzy_space_optional_next_to_punctuation);
 	RUN_TEST(test_forward_search_starts_from_point);
 	RUN_TEST(test_forward_search_matches_at_point);
 	RUN_TEST(test_forward_search_starts_from_column);

@@ -5,8 +5,8 @@
 #include "emil.h"
 #include <stdint.h>
 void findCallback(struct buffer *bufr, uint8_t *query, int key);
-void editorFind(void);
-void reverseFind(void);
+void editorFind(int uarg);
+void reverseFind(int uarg);
 void regexFind(void);
 void backwardRegexFind(void);
 void replaceString(void);

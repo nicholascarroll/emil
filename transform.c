@@ -98,6 +98,12 @@ static int latin_isLetter(int cp) {
 	return latin_toupper(cp) != latin_tolower(cp);
 }
 
+int codepointToLower(int cp) {
+	if (cp >= 'A' && cp <= 'Z')
+		return cp + ('a' - 'A');
+	return latin_tolower(cp);
+}
+
 uint8_t *transformerUpcase(uint8_t *input) {
 	MKOUTPUT(input, len, output);
 

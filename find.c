@@ -178,6 +178,211 @@ static uint8_t *strReplace(uint8_t *text, const uint8_t *rep,
 
 /*** Interactive search ***/
 
+/* Set for the duration of a fuzzy search. */
+static int fuzzy_mode = 0;
+
+/* The unaccented letter for each of U+00C0-U+017F, or '.' if none. */
+static const char unaccented[] = "aaaaaa.ceeeeiiii.nooooo.ouuuuy.."
+				 "aaaaaa.ceeeeiiii.nooooo.ouuuuy.y"
+				 "aaaaaaccccccccddddeeeeeeeeeegggg"
+				 "gggghhhhiiiiiiiiii..jjkk.llllll."
+				 ".llnnnnnn...oooooo..rrrrrrssssss"
+				 "ssttttttuuuuuuuuuuuuwwyyyzzzzzz.";
+
+/* The form in which a fuzzy search compares a codepoint. */
+static int fuzzyFold(int cp) {
+	if (cp >= 0xC0 && cp <= 0x17F && unaccented[cp - 0xC0] != '.')
+		return unaccented[cp - 0xC0];
+	/* Every quote mark, single or double, straight or curly. */
+	if (cp == '"' || (cp >= 0x2018 && cp <= 0x201F))
+		return '\'';
+	/* Hyphens, en and em dashes, and the minus sign. */
+	if ((cp >= 0x2010 && cp <= 0x2015) || cp == 0x2212)
+		return '-';
+	/* Tab and the other Unicode spaces. */
+	if (cp == '\t' || cp == 0xA0 || cp == 0x1680 ||
+	    (cp >= 0x2000 && cp <= 0x200A) || cp == 0x202F || cp == 0x205F ||
+	    cp == 0x3000)
+		return ' ';
+	return codepointToLower(cp);
+}
+
+/* 'cp' is a folded codepoint, so this covers every kind of dash. */
+static int isJoiner(int cp) {
+	return cp == '_' || cp == '-';
+}
+
+/* The combining accents, as in decomposed text. */
+static int isAccent(int cp) {
+	return cp >= 0x300 && cp <= 0x36F;
+}
+
+/* Characters a fuzzy search passes over: combining accents, soft hyphen,
+ * zero-width space and joiners, word joiner and byte order mark. */
+static int isInvisible(int cp) {
+	return isAccent(cp) || cp == 0xAD || (cp >= 0x200B && cp <= 0x200D) ||
+	       cp == 0x2060 || cp == 0xFEFF;
+}
+
+/* En and em dashes, which "--" also stands for. */
+static int isLongDash(int cp) {
+	return cp == 0x2013 || cp == 0x2014;
+}
+
+/* A folded codepoint that is a letter or digit.  Beyond ASCII this is
+ * anything outside the Latin-1, general and CJK punctuation and symbols. */
+static int isWordChar(int cp) {
+	if (cp < 0x80)
+		return (cp >= 'a' && cp <= 'z') || (cp >= '0' && cp <= '9');
+	return cp >= 0xC0 && cp != 0xD7 && cp != 0xF7 &&
+	       !(cp >= 0x2000 && cp <= 0x2BFF) &&
+	       !(cp >= 0x3000 && cp <= 0x303F) &&
+	       !(cp >= 0xFF00 && cp <= 0xFF0F);
+}
+
+static int isDigit(int cp) {
+	return cp >= '0' && cp <= '9';
+}
+
+/* Offset of the first character at or after 'i' that is not invisible.
+ * Joiners there are passed over too if they may be left out: 'prev', the
+ * character before them, and the one after them are letters or digits,
+ * and not both digits.  A 'prev' of 0 keeps them. */
+static int skipIgnored(const uint8_t *s, int i, int prev) {
+	while (s[i] && isInvisible((int)utf8Decode(s, i)))
+		i += utf8_charLen(s, i);
+	if (!isWordChar(prev))
+		return i;
+
+	int k = i, next = 0;
+	while (s[k]) {
+		int cp = (int)utf8Decode(s, k);
+		next = fuzzyFold(cp);
+		if (!isInvisible(cp) && !isJoiner(next))
+			break;
+		k += utf8_charLen(s, k);
+	}
+	if (!s[k] || !isWordChar(next) || (isDigit(prev) && isDigit(next)))
+		return i;
+	return k;
+}
+
+/* Space next to one of these folded codepoints is optional.  '_' counts
+ * as part of a word. */
+static int isPunct(int cp) {
+	return cp != 0 && cp != ' ' && cp != '_' && !isWordChar(cp);
+}
+
+/* Offset past any run of blanks, and invisible characters, at 'i'. */
+static int skipBlanks(const uint8_t *s, int i) {
+	while (s[i] && fuzzyFold((int)utf8Decode(s, i)) == ' ')
+		i = skipIgnored(s, i + utf8_charLen(s, i), 0);
+	return i;
+}
+
+/* Bytes of 'text' that 'query' fuzzily matches from its start, or 0. */
+static int fuzzyMatch(const uint8_t *text, const uint8_t *query) {
+	int i = 0, j = 0;
+	/* The last character matched, which decides whether the joiners
+	 * after it may be left out. */
+	int prev = 0;
+
+	while (query[i]) {
+		i = skipIgnored(query, i, 0);
+		/* Not at j == 0: a match starts on a visible character. */
+		if (j > 0)
+			j = skipIgnored(text, j, 0);
+
+		/* Blanks in the text that the query leaves out, next to
+		 * punctuation.  Only if what follows them is wanted. */
+		int next = fuzzyFold((int)utf8Decode(query, i));
+		if (prev && next && next != ' ' &&
+		    (isPunct(prev) || isPunct(next))) {
+			int k = skipBlanks(text, j);
+			if (k > j &&
+			    fuzzyFold((int)utf8Decode(text, k)) == next) {
+				j = k;
+				prev = ' ';
+			}
+		}
+
+		/* "--" on one side matches a long dash on the other.  This
+		 * comes before joiners are skipped, which would lose it. */
+		if (query[i] == '-' && query[i + 1] == '-' &&
+		    isLongDash((int)utf8Decode(text, j))) {
+			i += 2;
+			j += utf8_charLen(text, j);
+			prev = '-';
+			continue;
+		}
+		if (text[j] == '-' && text[j + 1] == '-' &&
+		    isLongDash((int)utf8Decode(query, i))) {
+			i += utf8_charLen(query, i);
+			j += 2;
+			prev = '-';
+			continue;
+		}
+
+		/* A joiner with a space after it in the text has to be
+		 * matched, not passed over: "a-b" finds "a- b". */
+		int keep = isJoiner(next) && text[j] &&
+			   fuzzyFold((int)utf8Decode(text, j)) == next &&
+			   skipBlanks(text, j + utf8_charLen(text, j)) >
+				   j + utf8_charLen(text, j);
+		i = skipIgnored(query, i, keep ? 0 : prev);
+		if (!query[i])
+			break;
+		int want = fuzzyFold((int)utf8Decode(query, i));
+		i += utf8_charLen(query, i);
+
+		/* A joiner the query still has is matched as is. */
+		if (j > 0 && want != ' ' && !isJoiner(want))
+			j = skipIgnored(text, j, prev);
+
+		if (want == ' ') {
+			/* Any run of blanks matches any other, and next to
+			 * punctuation it matches none at all. */
+			while (query[i] &&
+			       fuzzyFold((int)utf8Decode(query, i)) == ' ')
+				i += utf8_charLen(query, i);
+			int after = fuzzyFold((int)utf8Decode(query, i));
+			int k = skipBlanks(text, j);
+			if (k == j &&
+			    !(prev && (isPunct(prev) || isPunct(after))))
+				return 0;
+			j = k;
+		} else {
+			if (!text[j] ||
+			    fuzzyFold((int)utf8Decode(text, j)) != want)
+				return 0;
+			j += utf8_charLen(text, j);
+		}
+		prev = want;
+	}
+	/* Accents on the last letter belong to the match. */
+	while (j > 0 && text[j] && isAccent((int)utf8Decode(text, j)))
+		j += utf8_charLen(text, j);
+	return j;
+}
+
+/* First match of a plain (non-regex) query in 'text', or NULL. */
+static uint8_t *plainSearch(uint8_t *text, const uint8_t *query,
+			    int *match_len) {
+	if (!fuzzy_mode) {
+		*match_len = (int)strlen((const char *)query);
+		return (uint8_t *)strstr((const char *)text,
+					 (const char *)query);
+	}
+	for (; *text; text++) {
+		if (utf8_isCont(*text))
+			continue;
+		*match_len = fuzzyMatch(text, query);
+		if (*match_len)
+			return text;
+	}
+	return NULL;
+}
+
 /* Last match on 'row' that begins strictly before byte offset 'limit',
  * or NULL if there is none.
  *
@@ -205,10 +410,7 @@ static uint8_t *searchRowBackward(erow *row, uint8_t *query, int limit,
 			match = regexSearch(p, query, &mlen,
 					    p > row->chars ? REG_NOTBOL : 0);
 		} else {
-			match = (uint8_t *)strstr((const char *)p,
-						  (const char *)query);
-			if (match)
-				mlen = (int)strlen((const char *)query);
+			match = plainSearch(p, query, &mlen);
 		}
 		if (match == NULL)
 			break;
@@ -327,11 +529,8 @@ void findCallback(struct buffer *bufr, uint8_t *query, int key) {
 						    &mlen,
 						    start > 0 ? REG_NOTBOL : 0);
 			} else {
-				match = (uint8_t *)strstr(
-					(const char *)&(row->chars[start]),
-					(const char *)query);
-				if (match)
-					mlen = (int)strlen((const char *)query);
+				match = plainSearch(&(row->chars[start]), query,
+						    &mlen);
 			}
 		}
 		if (match) {
@@ -369,10 +568,7 @@ void findCallback(struct buffer *bufr, uint8_t *query, int key) {
 			 * the line beginning: no REG_NOTBOL. */
 			match = regexSearch(row->chars, query, &mlen, 0);
 		} else {
-			match = (uint8_t *)strstr((const char *)row->chars,
-						  (const char *)query);
-			if (match)
-				mlen = (int)strlen((const char *)query);
+			match = plainSearch(row->chars, query, &mlen);
 		}
 		if (match) {
 			search_last_match = current;
@@ -385,21 +581,23 @@ void findCallback(struct buffer *bufr, uint8_t *query, int key) {
 	 * this on screen. */
 	if (bufr->match) {
 		if (allow_wrap) {
-			setStatusMessage("Wrapped I-search: %s", query);
+			setStatusMessage("Wrapped %sI-search: %s",
+					 fuzzy_mode ? "fuzzy " : "", query);
 			if (E.minibuf)
 				E.minibuf->completionState.preserve_message = 1;
 		}
 		search_failing = 0;
 	} else {
 		/* Cursor stays where it is, on the last sucessful match.*/
-		setStatusMessage("Failing I-search: %s", query);
+		setStatusMessage("Failing %sI-search: %s",
+				 fuzzy_mode ? "fuzzy " : "", query);
 		if (E.minibuf)
 			E.minibuf->completionState.preserve_message = 1;
 		search_failing = 1;
 	}
 }
 
-static void searchInteractive(int direction, int regex,
+static void searchInteractive(int direction, int regex, int fuzzy,
 			      const char *prompt_fmt) {
 	/* One search at a time.  editorPrompt refuses a nested prompt,
 	 * but only after the assignments below would already have
@@ -416,6 +614,7 @@ static void searchInteractive(int direction, int regex,
 
 	setMarkSilent();
 	regex_mode = regex;
+	fuzzy_mode = fuzzy;
 	initial_direction = direction;
 	search_failing = 0;
 	search_last_match = -1;
@@ -429,6 +628,7 @@ static void searchInteractive(int direction, int regex,
 	free(E.buf->query);
 	E.buf->query = NULL;
 	regex_mode = 0;
+	fuzzy_mode = 0;
 	if (query) {
 		free(query);
 	} else {
@@ -437,20 +637,24 @@ static void searchInteractive(int direction, int regex,
 	}
 }
 
-void editorFind(void) {
-	searchInteractive(1, 0, "Search (C-g to cancel): ");
+void editorFind(int uarg) {
+	searchInteractive(1, 0, uarg != 0,
+			  uarg ? "Fuzzy search (C-g to cancel): " :
+				 "Search (C-g to cancel): ");
 }
 
-void reverseFind(void) {
-	searchInteractive(-1, 0, "Reverse search (C-g to cancel): ");
+void reverseFind(int uarg) {
+	searchInteractive(-1, 0, uarg != 0,
+			  uarg ? "Reverse fuzzy search (C-g to cancel): " :
+				 "Reverse search (C-g to cancel): ");
 }
 
 void regexFind(void) {
-	searchInteractive(1, 1, "Regex search (C-g to cancel): ");
+	searchInteractive(1, 1, 0, "Regex search (C-g to cancel): ");
 }
 
 void backwardRegexFind(void) {
-	searchInteractive(-1, 1, "Reverse regex search (C-g to cancel): ");
+	searchInteractive(-1, 1, 0, "Reverse regex search (C-g to cancel): ");
 }
 
 /*** Replace ***/

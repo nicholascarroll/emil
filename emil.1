@@ -122,8 +122,39 @@ Suspend the editor; resume with
 Suspend the editor while preserving the editor screen (Shell Drawer).
 .It Cm C-s
 Interactive search forward in the current buffer.
+With
+.Cm C-u ,
+the search is fuzzy: it ignores case, Latin accents, the kind of quote mark or
+dash, the kind and amount of space between words, invisible characters
+such as zero-width spaces, and
+.Sq _
+or a dash inside a word.
+.Sq \-\-
+matches an en or em dash.
+Space next to punctuation is optional, so
+.Sq max=10
+matches
+.Sq max\ =\ 10 .
+A dash or
+.Sq _
+may be left out only between two letters, or a letter and a digit, so
+.Sq errorcount
+matches
+.Sq error_count ,
+but
+.Sq i\-\-
+and
+.Sq 10\-20
+match only text with the dashes in.
+See
+.Sx UNICODE SCRIPTS
+for the limits on case and accents.
 .It Cm C-r
 Interactive search backward in the current buffer.
+With
+.Cm C-u ,
+the search is fuzzy, as for
+.Cm C-s .
 .It Cm C-g
 Cancel the current operation or deactivate region.
 .El
@@ -467,10 +498,44 @@ Toggle word wrap.
 Toggle display of whitespace characters: TAB ⇥ ; LINE FEED ↵ ; SPACE ⬫ ; NO-BREAK SPACE ⬪ ; other Unicode space ⬗ ; blank character that is not a space ⬖ ; LINE SEPARATOR ⬙ ; PARAGRAPH SEPARATOR ⬘ .
 A character in the text that is itself one of these marks is shown in reverse video.
 .El
+.Sh UNICODE SCRIPTS
+Support differs from one script to another.
+.Bl -tag -width Ds
+.It Case
+The case commands, and case folding in fuzzy search, cover ASCII and the
+Latin letters up to U+017F.
+Greek, Cyrillic and most Vietnamese letters are not converted or folded.
+Capitalizing a word that begins with one of those Vietnamese letters can
+uppercase a later letter instead.
+.It Accents
+Fuzzy search ignores combining accents and the accents of precomposed Latin letters up to U+017F.
+Other precomposed letters, in Vietnamese or Greek for example, keep theirs,
+so the result can depend on how a file stores them.
+.It Combining marks
+Cursor movement and deletion step by code point, so a letter and its
+separate marks are handled one at a time.
+.It Right-to-left scripts
+Right-to-left and bidirectional text, such as Arabic and Hebrew, is not
+supported.
+.It Thai, Lao and Khmer
+Words are separated only where the text has spaces, punctuation or
+zero-width spaces (U+200B).
+.It Chinese, Japanese and Korean
+Each ideograph, kana or Hangul character counts as a word for cursor
+movement, and a line may wrap after it. Wrapping avoids beginning a line with common closing punctuation.
+
+.El
 .Sh DEVIATIONS FROM EMACS
 .Nm
-aims for Emacs compatibility but has some differences in functionality: it uses POSIX regex and the following keybindings differ:
+aims for Emacs compatibility but has some differences in functionality. Emil uses POSIX regex. The following commands differ:
 .Bl -tag -width Ds
+.It Cm C-s
+is case sensitive in 
+.Nm .
+.Cm C-u C-s
+and
+.Cm C-u C-r
+start a fuzzy search rather than a regex search.
 .It Cm C-c
 In Emacs, this is the user defined keybinding prefix. In
 .Nm ,

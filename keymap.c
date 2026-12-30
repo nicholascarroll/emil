@@ -999,13 +999,13 @@ static int dispatchRegion(int c, int uarg) {
 }
 
 /* Search and replace */
-static int dispatchSearch(int c) {
+static int dispatchSearch(int c, int uarg) {
 	switch (c) {
 	case CMD_ISEARCH:
-		editorFind();
+		editorFind(uarg);
 		return 1;
 	case CMD_REVERSE_ISEARCH:
-		reverseFind();
+		reverseFind(uarg);
 		return 1;
 	case CMD_REGEX_SEARCH_FORWARD:
 		regexFind();
@@ -1244,7 +1244,7 @@ void processKeypress(int c) {
 		goto done;
 	if (dispatchRegion(c, uarg))
 		goto done;
-	if (dispatchSearch(c))
+	if (dispatchSearch(c, uarg))
 		goto done;
 	if (dispatchMacro(c, uarg))
 		goto done;

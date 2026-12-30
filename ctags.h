@@ -10,7 +10,7 @@ void ctagsJump(void);
 /* CTags: pop back to previous location (M-,) */
 void ctagsBack(void);
 
-/* Toggle between .c and .h file (M-/) */
+/* Toggle between .c and .h file (M-`) */
 void toggleHeaderBody(void);
 
 /* Search from the current working directory upward toward the
