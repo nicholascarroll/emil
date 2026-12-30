@@ -341,7 +341,7 @@ TEST_OBJECTS="decoder.o unicode.o buffer.o region.o undo.o undorecord.o transfor
     find.o pipe.o register.o fileio.o display.o  keymap.o \
     edit.o prompt.o util.o completion.o history.o base64.o abuf.o \
     window.o ctags.o adjust.o mutate.o wrap.o motion.o dbuf.o \
-    emil_subprocess.o palette.o backup.o message.o tests/stubs.o"
+    emil_subprocess.o  backup.o message.o tests/stubs.o"
 
 # ===== Generated fixture: backup.c against fake syscalls  =====
 #

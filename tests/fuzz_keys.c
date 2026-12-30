@@ -6,16 +6,6 @@
  * tests/fuzz_keys.sh, which compiles the editor's objects under
  * AddressSanitizer and UndefinedBehaviorSanitizer.
  *
- * Where test_fuzz.c drives a fixed list of non-prompting commands
- * through processKeypress, this drives *keys* through the same path the
- * main loop uses (recordKey, resolveBinding, processKeypress, and a
- * refreshScreen before every key), with readKey() replaced by a
- * seeded generator.  Every modal loop -- prompts, completion, isearch,
- * query-replace, registers, zap, confirmations, the palette -- reads
- * from that generator too, so all of them are in reach.  The screen is
- * rendered at a size chosen per sequence, including degenerate ones,
- * and is occasionally resized mid-sequence.
- *
  * Each sequence runs in a forked child, so a sanitizer abort, a crash
  * or a hang is attributed to exactly one seed and the next seed starts
  * from a clean process.

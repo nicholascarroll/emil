@@ -274,7 +274,7 @@ struct config {
 	struct buffer *headbuf;
 	/* The buffer keystrokes edit.  Between commands exactly one window
 	 * is focused and it shows E.buf; -DEMIL_DEBUG_FOCUS checks this.
-	 * editorPrompt() and expandPalette() move E.buf while they run. */
+	 * editorPrompt() moves E.buf while it runs. */
 	struct buffer *buf;
 	int nwindows;
 	struct window **windows;

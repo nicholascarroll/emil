@@ -206,19 +206,7 @@ void test_quoted_insert_at_end_of_macro_inserts_nothing(void) {
 	TEST_ASSERT_TRUE(utf8_validate(buf->row[0].chars, buf->row[0].size));
 }
 
-void test_palette_cancels_when_macro_runs_out(void) {
-	struct buffer *buf = make_test_buffer("ab");
-	E.macro.keys = xmalloc(sizeof(int));
-	E.macro.keys[0] = KEY_META('/');
-	E.macro.nkeys = 1;
-	E.macro.skeys = 1;
-	muteStdout();
-	execMacro(&E.macro);
-	unmuteStdout();
-	TEST_ASSERT(E.buf == buf);
-	TEST_ASSERT_EQUAL_STRING("ab", row_str(buf, 0));
-	TEST_ASSERT_EQUAL_STRING("Canceled.", E.statusmsg);
-}
+
 
 /* --- runner ------------------------------------------------------- */
 
@@ -232,6 +220,5 @@ int main(void) {
 	RUN_TEST(test_quoted_insert_refuses_nul);
 	RUN_TEST(test_quoted_insert_waits_out_a_signal);
 	RUN_TEST(test_quoted_insert_at_end_of_macro_inserts_nothing);
-	RUN_TEST(test_palette_cancels_when_macro_runs_out);
 	return TEST_END();
 }
