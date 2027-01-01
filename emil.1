@@ -124,37 +124,12 @@ Suspend the editor while preserving the editor screen (Shell Drawer).
 Interactive search forward in the current buffer.
 With
 .Cm C-u ,
-the search is fuzzy: it ignores case, Latin accents, the kind of quote mark or
-dash, the kind and amount of space between words, invisible characters
-such as zero-width spaces, and
-.Sq _
-or a dash inside a word.
-.Sq \-\-
-matches an en or em dash.
-Space next to punctuation is optional, so
-.Sq max=10
-matches
-.Sq max\ =\ 10 .
-A dash or
-.Sq _
-may be left out only between two letters, or a letter and a digit, so
-.Sq errorcount
-matches
-.Sq error_count ,
-but
-.Sq i\-\-
-and
-.Sq 10\-20
-match only text with the dashes in.
-See
-.Sx UNICODE SCRIPTS
-for the limits on case and accents.
+the search is fuzzy: it ignores case, Latin accents, the kind of quote mark or dash, zero width characters and runs of whitespace.
 .It Cm C-r
 Interactive search backward in the current buffer.
 With
 .Cm C-u ,
-the search is fuzzy, as for
-.Cm C-s .
+the search is fuzzy.
 .It Cm C-g
 Cancel the current operation or deactivate region.
 .El
@@ -292,6 +267,8 @@ downcase the word before the cursor without moving.
 Delete character under cursor.
 .It Cm C-x 8
 Insert a character by entering the hex of the Unicode codepoint (insert-char).
+.It Cm M-/
+Complete the filename in the edit buffer.
 .El
 .Ss Selection and Regions
 A
@@ -499,31 +476,20 @@ Toggle display of whitespace characters: TAB ⇥ ; LINE FEED ↵ ; SPACE ⬫ ; N
 A character in the text that is itself one of these marks is shown in reverse video.
 .El
 .Sh UNICODE SCRIPTS
-Support differs from one script to another.
-.Bl -tag -width Ds
-.It Case
-The case commands, and case folding in fuzzy search, cover ASCII and the
-Latin letters up to U+017F.
-Greek, Cyrillic and most Vietnamese letters are not converted or folded.
-Capitalizing a word that begins with one of those Vietnamese letters can
-uppercase a later letter instead.
-.It Accents
-Fuzzy search ignores combining accents and the accents of precomposed Latin letters up to U+017F.
-Other precomposed letters, in Vietnamese or Greek for example, keep theirs,
-so the result can depend on how a file stores them.
-.It Combining marks
-Cursor movement and deletion step by code point, so a letter and its
-separate marks are handled one at a time.
-.It Right-to-left scripts
-Right-to-left and bidirectional text, such as Arabic and Hebrew, is not
-supported.
-.It Thai, Lao and Khmer
-Words are separated only where the text has spaces, punctuation or
-zero-width spaces (U+200B).
-.It Chinese, Japanese and Korean
-Each ideograph, kana or Hangul character counts as a word for cursor
-movement, and a line may wrap after it. Wrapping avoids beginning a line with common closing punctuation.
-
+.Bl -tag -width Ds 
+.It Case 
+The case transformation commands, and case folding in fuzzy search, cover ASCII and Latin case mappings through U+017F. Greek, Cyrillic and most Vietnamese letters are not converted or folded. 
+.It Combining marks 
+Cursor movement and deletion step by code point, not grapheme cluster, so a letter and its separate combining marks are handled one at a time. 
+.It Right-to-left scripts 
+.Nm 
+is not designed for RTL scripts such as Arabic and Hebrew; they are displayed without directional reordering. Cursor movement and editing is left-to-right only.
+.It Thai, Lao and Khmer 
+Word boundaries are not inferred.
+.Nm
+distinguishes word boundaries only by ASCII spaces, punctuation and zero-width spaces (U+200B).  Word wrapping falls back to character-level breaks when necessary. Thai and Lao preposed vowels are protected against breaks immediately before their following consonants. 
+.It Chinese, Japanese and Korean 
+CJK ideographs, kana and Hangul characters are treated individually as words for cursor movement. Word wrapping implements a limited set of kinsoku rules.
 .El
 .Sh DEVIATIONS FROM EMACS
 .Nm
@@ -536,6 +502,11 @@ is case sensitive in
 and
 .Cm C-u C-r
 start a fuzzy search rather than a regex search.
+.It Cm M-/
+In Emacs, this completes from text in open buffers.
+In
+.Nm ,
+it completes a filename.
 .It Cm C-c
 In Emacs, this is the user defined keybinding prefix. In
 .Nm ,

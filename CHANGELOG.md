@@ -1,4 +1,5 @@
 ## [Unreleased]
+- M-/ completes the filename in the edit buffer.
 - Removed the Palette.
 - Fuzzy incremental search: `C-u C-s` and `C-u C-r`
 - M-x named command entry: SPC completes one word

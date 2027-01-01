@@ -11,6 +11,7 @@
 #include "completion.h"
 #include "buffer.h"
 #include "dbuf.h"
+#include "message.h"
 #include "mutate.h"
 #include "util.h"
 #include "display.h"
@@ -757,4 +758,67 @@ void handleShellCompletion(struct buffer *minibuf) {
 	freeCompletionResult(&r);
 	dbuf_free(&w.text);
 	tabEnd(minibuf);
+}
+
+/* What ends a filename written in running text or in a script. */
+static int isFilenameBreak(uint8_t c) {
+	return c <= ' ' || strchr("\"'`()[]{}<>=;,|&:", c) != NULL;
+}
+
+/* Completions of the 'len' bytes at 'text'. */
+static void getNameCompletions(const char *text, int len,
+			       struct completionResult *r) {
+	char *name = xmalloc((size_t)len + 1);
+	memcpy(name, text, (size_t)len);
+	name[len] = '\0';
+	getFileCompletions(name, name[0] == '~', SCAN_ANY, r);
+	free(name);
+}
+
+void completeFilename(struct buffer *buf, int again) {
+	const char *line = "";
+	if (buf->cy < buf->numrows)
+		line = (const char *)buf->row[buf->cy].chars;
+	struct completionResult r = { 0 };
+
+	/* A name after a double quote may have spaces in it, if there
+	 * is such a file. */
+	int start = buf->cx;
+	while (start > 0 && line[start - 1] != '"' && line[start - 1] != '\'' &&
+	       line[start - 1] != '`')
+		start--;
+	if (start > 0)
+		getNameCompletions(line + start, buf->cx - start, &r);
+
+	/* Otherwise the name is the word before point. */
+	if (r.n_matches == 0) {
+		freeCompletionResult(&r);
+		r = (struct completionResult){ 0 };
+		start = buf->cx;
+		while (start > 0 && !isFilenameBreak((uint8_t)line[start - 1]))
+			start--;
+		getNameCompletions(line + start, buf->cx - start, &r);
+	}
+	size_t typed = (size_t)(buf->cx - start);
+	if (r.n_matches > 0 && r.common_prefix == NULL)
+		r.common_prefix = findCommonPrefix(r.matches, r.n_matches);
+
+	if (r.n_matches == 0) {
+		setStatusMessage("[No match]");
+	} else if (strlen(r.common_prefix) > typed) {
+		closeCompletionsBuffer();
+		const char *rest = r.common_prefix + typed;
+		int ex = buf->cx, ey = buf->cy;
+		mutateInsert(buf, buf->cx, buf->cy, (const uint8_t *)rest,
+			     (int)strlen(rest), &ex, &ey);
+		buf->cx = ex;
+		buf->cy = ey;
+	} else if (r.n_matches == 1) {
+		setStatusMessage("[Sole completion]");
+	} else if (again) {
+		showCompletionsBuffer(r.matches, r.n_matches, PROMPT_FILES);
+	} else {
+		setStatusMessage("M-/ again to list");
+	}
+	freeCompletionResult(&r);
 }

@@ -191,6 +191,8 @@ static int resolveMetaBinding(int ch) {
 		return CMD_PIPE_CMD;
 	case '!':
 		return CMD_SHELL_CMD;
+	case '/':
+		return CMD_COMPLETE_FILENAME;
 	case '.':
 		return CMD_CTAGS_JUMP;
 	case ',':
@@ -583,6 +585,7 @@ static int refusedInMinibuffer(int c) {
 	case CMD_CTAGS_JUMP:
 	case CMD_CTAGS_BACK:
 	case CMD_TOGGLE_HEADER_BODY:
+	case CMD_COMPLETE_FILENAME: /* TAB completes there */
 		return 1;
 	default:
 		return 0;
@@ -1178,6 +1181,10 @@ void processKeypress(int c) {
 			E.micro = 0;
 		return;
 	}
+	/* The list M-/ shows lasts until the next command. */
+	int completing = E.micro == CMD_COMPLETE_FILENAME;
+	if (completing && c != CMD_COMPLETE_FILENAME)
+		closeCompletionsBuffer();
 	E.micro = 0;
 
 	if (c >= KEY_ALT_0 && c <= KEY_ALT_9) {
@@ -1218,6 +1225,13 @@ void processKeypress(int c) {
 	}
 	if (c == CMD_SHELL_CMD) {
 		pipeCmd(0);
+		E.uarg = 0;
+		return;
+	}
+
+	if (c == CMD_COMPLETE_FILENAME && E.buf != E.minibuf) {
+		completeFilename(E.buf, completing);
+		E.micro = CMD_COMPLETE_FILENAME;
 		E.uarg = 0;
 		return;
 	}

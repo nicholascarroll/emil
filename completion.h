@@ -14,6 +14,9 @@ int listAmbiguousBufferName(struct buffer *minibuf);
 /* TAB completion in the shell prompt. */
 void handleShellCompletion(struct buffer *minibuf);
 void closeCompletionsBuffer(void);
+/* M-/ : complete the filename before point.  'again' is set when the
+ * last command was this one too, and lists an ambiguous name. */
+void completeFilename(struct buffer *buf, int again);
 void replaceMinibufferText(struct buffer *minibuf, const char *text);
 
 #endif

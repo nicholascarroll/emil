@@ -156,6 +156,80 @@ void test_zap_ascii_still_works(void) {
 }
 
 
+/* ---- M-/ filename completion ---- */
+
+/* Press M-/ with point at 'cx' in 'line' and check the line after. */
+static void completeAt(const char *line, int cx, const char *want) {
+	initTestEditor();
+	make_test_buffer(line);
+	E.buf->cx = cx;
+	processKeypress(CMD_COMPLETE_FILENAME);
+	TEST_ASSERT_EQUAL_STRING(want, (char *)E.buf->row[0].chars);
+	cleanupTestEditor();
+}
+
+void test_meta_slash_completes_filename(void) {
+	char dir[] = "/tmp/emil-slash-XXXXXX";
+	char *old = getcwd(NULL, 0);
+	TEST_ASSERT_NOT_NULL(mkdtemp(dir));
+	TEST_ASSERT_EQUAL_INT(0, chdir(dir));
+	TEST_ASSERT_EQUAL_INT(0, mkdir("src", 0700));
+	const char *files[] = { "alpha-one", "alpha-two", "src/main.c",
+				"My File A", "My File B" };
+	for (int i = 0; i < 5; i++) {
+		FILE *f = fopen(files[i], "w");
+		TEST_ASSERT_NOT_NULL(f);
+		fclose(f);
+	}
+
+	completeAt("see al", 6, "see alpha-");
+	completeAt("(sr", 3, "(src/");
+	completeAt("x=src/m)", 7, "x=src/main.c)");
+	completeAt("zz", 2, "zz");
+
+	/* A quoted name may have spaces; without a quote it may not */
+	completeAt("cat \"My", 7, "cat \"My File ");
+	completeAt("cat \"My F", 9, "cat \"My File ");
+	completeAt("cat My Fi", 9, "cat My Fi");
+	/* A closing quote: what follows it is no file, so take the word */
+	completeAt("see \"x\" and al", 14, "see \"x\" and alpha-");
+
+	/* A second press lists only the quoted name's matches */
+	initTestEditor();
+	make_test_buffer("\"My File ");
+	E.buf->cx = 9;
+	muteStdout();
+	processKeypress(CMD_COMPLETE_FILENAME);
+	processKeypress(CMD_COMPLETE_FILENAME);
+	unmuteStdout();
+	struct buffer *list = findBufferByName("*Completions*");
+	TEST_ASSERT_NOT_NULL(list);
+	TEST_ASSERT_EQUAL_STRING("Possible completions (2):",
+				 (char *)list->row[0].chars);
+	cleanupTestEditor();
+
+	/* A second press lists, and the next command closes the list */
+	initTestEditor();
+	make_test_buffer("alpha-");
+	E.buf->cx = 6;
+	muteStdout();
+	processKeypress(CMD_COMPLETE_FILENAME);
+	TEST_ASSERT_NULL(findBufferByName("*Completions*"));
+	processKeypress(CMD_COMPLETE_FILENAME);
+	unmuteStdout();
+	TEST_ASSERT_NOT_NULL(findBufferByName("*Completions*"));
+	processKeypress(CMD_BACKWARD_CHAR);
+	TEST_ASSERT_NULL(findBufferByName("*Completions*"));
+	cleanupTestEditor();
+
+	for (int i = 0; i < 5; i++)
+		unlink(files[i]);
+	rmdir("src");
+	TEST_ASSERT_EQUAL_INT(0, chdir(old));
+	rmdir(dir);
+	free(old);
+}
+
 /* ---- TAB completion in the shell prompt (#131) ----
  *
  * A fixture directory holds bin/ (the only PATH entry) and work/ (the
@@ -706,6 +780,7 @@ int main(void) {
 	RUN_TEST(test_zap_arrow_key_does_not_corrupt_utf8);
 	RUN_TEST(test_zap_meta_key_does_not_corrupt_utf8);
 	RUN_TEST(test_zap_ascii_still_works);
+	RUN_TEST(test_meta_slash_completes_filename);
 	RUN_TEST(test_shell_tab_completes_command);
 	RUN_TEST(test_shell_tab_command_position);
 	RUN_TEST(test_shell_tab_completes_files);
