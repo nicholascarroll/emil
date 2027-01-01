@@ -243,6 +243,9 @@ uint8_t *editorPrompt(const char *prompt, enum promptType t,
 				}
 			}
 		}
+		/* M-x: Space completes like Tab */
+		if (t == PROMPT_COMMAND && c == ' ')
+			c = '\t';
 
 		/* Handle special minibuffer keys */
 		switch (c) {

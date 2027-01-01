@@ -79,11 +79,8 @@ void setupCommands(void) {
 void runCommand(char *cmd) {
 	for (int i = 0; cmd[i]; i++) {
 		uint8_t c = cmd[i];
-		if ('A' <= c && c <= 'Z') {
+		if ('A' <= c && c <= 'Z')
 			c |= 0x60;
-		} else if (c == ' ') {
-			c = '-';
-		}
 		cmd[i] = c;
 	}
 	for (int i = 0; i < E.cmd_count; i++) {

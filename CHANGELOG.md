@@ -1,6 +1,7 @@
 ## [Unreleased]
 - Removed the Palette.
-- Fuzzy search: `C-u C-s` and `C-u C-r`
+- Fuzzy incremental search: `C-u C-s` and `C-u C-r`
+- M-X named command entry treats SPC as TAB
 ## [1.1.0] - 2026-12-26
 - Regex search treats long runs of repeat operators as invalid
 - Rectangle copy/kill refuses oversized rectangles instead of crashing
