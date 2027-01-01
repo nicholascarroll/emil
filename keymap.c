@@ -1181,11 +1181,24 @@ void processKeypress(int c) {
 			E.micro = 0;
 		return;
 	}
-	/* The list M-/ shows lasts until the next command. */
+	/* The list M-/ shows stays while the name is typed or the list is
+	 * paged, and closes at any other command.  In a macro the paging
+	 * keys page the text: whether a list is up depends on the
+	 * directory, and replay must not. */
 	int completing = E.micro == CMD_COMPLETE_FILENAME;
-	if (completing && c != CMD_COMPLETE_FILENAME)
-		closeCompletionsBuffer();
 	E.micro = 0;
+	if (completing && c != CMD_COMPLETE_FILENAME) {
+		if (!E.recording && !E.playback && scrollCompletionsPopup(c)) {
+			E.micro = CMD_COMPLETE_FILENAME;
+			return;
+		}
+		if ((c == CMD_SELF_INSERT || c == CMD_UNICODE ||
+		     c == CMD_BACKSPACE) &&
+		    findBufferByName("*Completions*") != NULL)
+			E.micro = CMD_COMPLETE_FILENAME;
+		else
+			closeCompletionsBuffer();
+	}
 
 	if (c >= KEY_ALT_0 && c <= KEY_ALT_9) {
 		if (E.uarg == UARG_REVERSE) {

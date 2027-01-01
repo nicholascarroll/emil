@@ -1,9 +1,11 @@
-## [Unreleased]
+## [1.2.3] - 2027-01-02
+- M-c no longer capitalizes the second letter of words such as `ếch` or `3rd`
 - M-/ completes the filename in the edit buffer.
 - Shell output that is not UTF-8 can be written to a file
 - Removed the Palette.
 - Fuzzy incremental search: `C-u C-s` and `C-u C-r`
 - M-x named command entry: SPC completes one word
+
 ## [1.1.0] - 2026-12-26
 - Regex search treats long runs of repeat operators as invalid
 - Rectangle copy/kill refuses oversized rectangles instead of crashing

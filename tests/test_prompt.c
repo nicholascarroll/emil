@@ -4,6 +4,7 @@
 #include "test.h"
 #include "test_harness.h"
 #include "buffer.h"
+#include "window.h"
 #include "prompt.h"
 #include "keymap.h"
 #include "unicode.h"
@@ -175,8 +176,8 @@ void test_meta_slash_completes_filename(void) {
 	TEST_ASSERT_EQUAL_INT(0, chdir(dir));
 	TEST_ASSERT_EQUAL_INT(0, mkdir("src", 0700));
 	const char *files[] = { "alpha-one", "alpha-two", "src/main.c",
-				"My File A", "My File B" };
-	for (int i = 0; i < 5; i++) {
+				"My File A", "My File B", "Bob's and Al's" };
+	for (int i = 0; i < 6; i++) {
 		FILE *f = fopen(files[i], "w");
 		TEST_ASSERT_NOT_NULL(f);
 		fclose(f);
@@ -193,6 +194,11 @@ void test_meta_slash_completes_filename(void) {
 	completeAt("cat My Fi", 9, "cat My Fi");
 	/* A closing quote: what follows it is no file, so take the word */
 	completeAt("see \"x\" and al", 14, "see \"x\" and alpha-");
+
+	/* Quote marks in the name do not hide the one that opens it,
+	 * nor does point right after one of them */
+	completeAt("cat \"Bob's and Al", 17, "cat \"Bob's and Al's");
+	completeAt("cat \"Bob'", 9, "cat \"Bob's and Al's");
 
 	/* A second press lists only the quoted name's matches */
 	initTestEditor();
@@ -222,7 +228,91 @@ void test_meta_slash_completes_filename(void) {
 	TEST_ASSERT_NULL(findBufferByName("*Completions*"));
 	cleanupTestEditor();
 
-	for (int i = 0; i < 5; i++)
+	/* Typing and Backspace leave the list open.  M-/ then brings it
+	 * up to date, and closes it once the name is complete. */
+	initTestEditor();
+	make_test_buffer("al");
+	E.buf->cx = 2;
+	muteStdout();
+	processKeypress(CMD_COMPLETE_FILENAME); /* alpha- */
+	processKeypress(CMD_COMPLETE_FILENAME); /* list */
+	E.self_insert_key = 'x';
+	processKeypress(CMD_SELF_INSERT);
+	TEST_ASSERT_NOT_NULL(findBufferByName("*Completions*"));
+	processKeypress(CMD_BACKSPACE);
+	TEST_ASSERT_NOT_NULL(findBufferByName("*Completions*"));
+	memcpy(E.unicode, "\xc3\xa9", 2);
+	E.nunicode = 2;
+	processKeypress(CMD_UNICODE);
+	TEST_ASSERT_NOT_NULL(findBufferByName("*Completions*"));
+	processKeypress(CMD_BACKSPACE);
+	E.self_insert_key = 'o';
+	processKeypress(CMD_SELF_INSERT);
+	processKeypress(CMD_COMPLETE_FILENAME);
+	unmuteStdout();
+	TEST_ASSERT_EQUAL_STRING("alpha-one", (char *)E.buf->row[0].chars);
+	TEST_ASSERT_NULL(findBufferByName("*Completions*"));
+	cleanupTestEditor();
+
+	/* M-/ that extends a name still ambiguous refreshes the list */
+	initTestEditor();
+	make_test_buffer("\"");
+	E.buf->cx = 1;
+	muteStdout();
+	processKeypress(CMD_COMPLETE_FILENAME);
+	processKeypress(CMD_COMPLETE_FILENAME); /* everything */
+	E.self_insert_key = 'M';
+	processKeypress(CMD_SELF_INSERT);
+	processKeypress(CMD_COMPLETE_FILENAME);
+	unmuteStdout();
+	TEST_ASSERT_EQUAL_STRING("\"My File ", (char *)E.buf->row[0].chars);
+	list = findBufferByName("*Completions*");
+	TEST_ASSERT_NOT_NULL(list);
+	TEST_ASSERT_EQUAL_STRING("Possible completions (2):",
+				 (char *)list->row[0].chars);
+	cleanupTestEditor();
+
+	/* The page keys scroll the open list and leave point alone, but
+	 * page the text while a macro is recorded */
+	initTestEditor();
+	make_test_buffer("alpha-");
+	E.buf->cx = 6;
+	muteStdout();
+	processKeypress(CMD_COMPLETE_FILENAME);
+	processKeypress(CMD_COMPLETE_FILENAME);
+	processKeypress(CMD_PAGE_DOWN);
+	processKeypress(CMD_PAGE_UP);
+	TEST_ASSERT_NOT_NULL(findBufferByName("*Completions*"));
+	TEST_ASSERT_EQUAL_INT(6, E.buf->cx);
+	/* A refreshed list starts at its top */
+	list = findBufferByName("*Completions*");
+	struct window *popup = E.windows[findBufferWindow(list)];
+	popup->rowoff = 2;
+	processKeypress(CMD_COMPLETE_FILENAME);
+	TEST_ASSERT_EQUAL_INT(0, popup->rowoff);
+	E.recording = 1;
+	processKeypress(CMD_PAGE_UP);
+	E.recording = 0;
+	unmuteStdout();
+	TEST_ASSERT_NULL(findBufferByName("*Completions*"));
+	cleanupTestEditor();
+
+	/* A macro replays to the same text */
+	initTestEditor();
+	make_test_buffer("");
+	int keys[] = { 'a',	      'l', KEY_META('/'),
+		       KEY_META('/'), 'o', KEY_META('/') };
+	struct macro m = { 0 };
+	m.keys = keys;
+	m.nkeys = (int)(sizeof(keys) / sizeof(keys[0]));
+	muteStdout();
+	execMacro(&m);
+	unmuteStdout();
+	TEST_ASSERT_EQUAL_STRING("alpha-one", (char *)E.buf->row[0].chars);
+	TEST_ASSERT_NULL(findBufferByName("*Completions*"));
+	cleanupTestEditor();
+
+	for (int i = 0; i < 6; i++)
 		unlink(files[i]);
 	rmdir("src");
 	TEST_ASSERT_EQUAL_INT(0, chdir(old));

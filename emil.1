@@ -1,4 +1,4 @@
-.Dd December 28, 2026
+.Dd January 2, 2027
 .Dt EMIL 1
 .Os
 .Sh NAME
@@ -392,6 +392,7 @@ Not a newline escape; it is rejected as an invalid backslash sequence.
 .It Ql \&\e\e
 A literal backslash.
 .El
+.El
 .Ss Regular Expressions
 Patterns are POSIX extended regular expressions, not Emacs or GNU
 syntax.
@@ -482,19 +483,20 @@ Toggle display of whitespace characters: TAB ⇥ ; LINE FEED ↵ ; SPACE ⬫ ; N
 A character in the text that is itself one of these marks is shown in reverse video.
 .El
 .Sh UNICODE SCRIPTS
-.Bl -tag -width Ds 
-.It Case 
-The case transformation commands, and case folding in fuzzy search, cover ASCII and Latin case mappings through U+017F. Greek, Cyrillic and most Vietnamese letters are not converted or folded. 
-.It Combining marks 
-Cursor movement and deletion step by code point, not grapheme cluster, so a letter and its separate combining marks are handled one at a time. 
-.It Right-to-left scripts 
+.Bl -tag -width Ds
+.It Case
+The case transformation commands, and case folding in fuzzy search, cover ASCII and Latin case mappings through U+017F. Greek, Cyrillic and most Vietnamese letters are not converted or folded. Fuzzy search does not ignore accents on these precomposed letters.
+.It Combining marks
+Cursor movement and deletion step by code point, not grapheme cluster, so a letter and its separate combining marks are handled one at a time.
+.It Right-to-left scripts
 .Nm 
-is not designed for RTL scripts such as Arabic and Hebrew; they are displayed without directional reordering. Cursor movement and editing is left-to-right only.
-.It Thai, Lao and Khmer 
+cannot display or edit right-to-left text such as Hebrew or Arabic.
+Characters are laid out left to right in the order they are stored, with no bidirectional reordering.
+.It Thai, Lao and Khmer
 Word boundaries are not inferred.
 .Nm
-distinguishes word boundaries only by ASCII spaces, punctuation and zero-width spaces (U+200B).  Word wrapping falls back to character-level breaks when necessary. Thai and Lao preposed vowels are protected against breaks immediately before their following consonants. 
-.It Chinese, Japanese and Korean 
+distinguishes word boundaries only by ASCII spaces, most ASCII punctuation and zero-width spaces (U+200B).  Word wrapping falls back to character-level breaks when necessary. Thai and Lao preposed vowels are protected against breaks immediately before their following consonants.
+.It Chinese, Japanese and Korean
 CJK ideographs, kana and Hangul characters are treated individually as words for cursor movement. Word wrapping implements a limited set of kinsoku rules.
 .El
 .Sh DEVIATIONS FROM EMACS

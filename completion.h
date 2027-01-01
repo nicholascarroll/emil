@@ -14,6 +14,9 @@ int listAmbiguousBufferName(struct buffer *minibuf);
 /* TAB completion in the shell prompt. */
 void handleShellCompletion(struct buffer *minibuf);
 void closeCompletionsBuffer(void);
+/* Page the *Completions* popup.  Returns 0, doing nothing, unless 'cmd'
+ * is a paging command and the popup is showing. */
+int scrollCompletionsPopup(int cmd);
 /* M-/ : complete the filename before point.  'again' is set when the
  * last command was this one too, and lists an ambiguous name. */
 void completeFilename(struct buffer *buf, int again);

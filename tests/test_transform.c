@@ -76,6 +76,37 @@ void test_capital_leading_accent(void) {
 	free(r);
 }
 
+void test_capital_uncased_first_letter(void) {
+	/* A first letter or digit with no case here is still the first:
+	 * ếch, ßa, αb, 3rd */
+	const char *same[] = { "\xe1\xba\xbf"
+			       "ch",
+			       "\xc3\x9f"
+			       "a",
+			       "\xce\xb1"
+			       "b",
+			       "3rd" };
+	for (int i = 0; i < 4; i++) {
+		uint8_t *r = transformerCapitalCase((uint8_t *)same[i]);
+		TEST_ASSERT_EQUAL_STRING(same[i], (char *)r);
+		free(r);
+	}
+}
+
+void test_capital_after_punctuation(void) {
+	/* Quotes, inverted marks, a byte order mark and emoji are not
+	 * the first letter */
+	const char *in[] = { "\xe2\x80\x9chi", "\xc2\xbfqu",
+			     "\xef\xbb\xbfhi", "\xf0\x9f\x98\x80hi" };
+	const char *out[] = { "\xe2\x80\x9cHi", "\xc2\xbfQu",
+			      "\xef\xbb\xbfHi", "\xf0\x9f\x98\x80Hi" };
+	for (int i = 0; i < 4; i++) {
+		uint8_t *r = transformerCapitalCase((uint8_t *)in[i]);
+		TEST_ASSERT_EQUAL_STRING(out[i], (char *)r);
+		free(r);
+	}
+}
+
 /* ---- Latin Extended-A ---- */
 
 void test_upcase_amacron(void) {
@@ -317,6 +348,8 @@ int main(void) {
 	RUN_TEST(test_capital_cafe);
 	RUN_TEST(test_capital_mixed_words);
 	RUN_TEST(test_capital_leading_accent);
+	RUN_TEST(test_capital_uncased_first_letter);
+	RUN_TEST(test_capital_after_punctuation);
 
 	/* Round-trip */
 

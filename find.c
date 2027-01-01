@@ -229,17 +229,6 @@ static int isLongDash(int cp) {
 	return cp == 0x2013 || cp == 0x2014;
 }
 
-/* A folded codepoint that is a letter or digit.  Beyond ASCII this is
- * anything outside the Latin-1, general and CJK punctuation and symbols. */
-static int isWordChar(int cp) {
-	if (cp < 0x80)
-		return (cp >= 'a' && cp <= 'z') || (cp >= '0' && cp <= '9');
-	return cp >= 0xC0 && cp != 0xD7 && cp != 0xF7 &&
-	       !(cp >= 0x2000 && cp <= 0x2BFF) &&
-	       !(cp >= 0x3000 && cp <= 0x303F) &&
-	       !(cp >= 0xFF00 && cp <= 0xFF0F);
-}
-
 static int isDigit(int cp) {
 	return cp >= '0' && cp <= '9';
 }
@@ -251,7 +240,7 @@ static int isDigit(int cp) {
 static int skipIgnored(const uint8_t *s, int i, int prev) {
 	while (s[i] && isInvisible((int)utf8Decode(s, i)))
 		i += utf8_charLen(s, i);
-	if (!isWordChar(prev))
+	if (!isWordCP(prev))
 		return i;
 
 	int k = i, next = 0;
@@ -262,7 +251,7 @@ static int skipIgnored(const uint8_t *s, int i, int prev) {
 			break;
 		k += utf8_charLen(s, k);
 	}
-	if (!s[k] || !isWordChar(next) || (isDigit(prev) && isDigit(next)))
+	if (!s[k] || !isWordCP(next) || (isDigit(prev) && isDigit(next)))
 		return i;
 	return k;
 }
@@ -270,7 +259,7 @@ static int skipIgnored(const uint8_t *s, int i, int prev) {
 /* Space next to one of these folded codepoints is optional.  '_' counts
  * as part of a word. */
 static int isPunct(int cp) {
-	return cp != 0 && cp != ' ' && cp != '_' && !isWordChar(cp);
+	return cp != 0 && cp != ' ' && cp != '_' && !isWordCP(cp);
 }
 
 /* Offset past any run of blanks, and invisible characters, at 'i'. */

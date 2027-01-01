@@ -206,43 +206,10 @@ uint8_t *editorPrompt(const char *prompt, enum promptType t,
 		 * between calls, so a second lookup is a second keystroke. */
 		int cmd = resolveBinding(c);
 
-		/* PageUp/PageDown/C-v/M-v, if a completions popup is
-		 * visible, scroll *it* rather than falling through to
-		 * the default: dispatch below.
-		 *
-		 * The popup's existence is the only test: this applies
-		 * to every prompt type that can show one (File, Dir,
-		 * Command, Buffer, Unicode alike), not just the one
-		 * that motivated it.*/
-		{
-			if (cmd == CMD_PAGE_UP || cmd == CMD_PAGE_DOWN) {
-				struct buffer *comp_buf =
-					findBufferByName("*Completions*");
-				int win_idx =
-					comp_buf ? findBufferWindow(comp_buf) :
-						   -1;
-				if (win_idx >= 0) {
-					struct window *popup =
-						E.windows[win_idx];
+		/* Paging keys scroll a completions popup, if one is up. */
+		if (scrollCompletionsPopup(cmd))
+			continue;
 
-					/* Same rule as pageUp()/pageDown()
-					 * (motion.c), targeted at the
-					 * popup instead of the focused
-					 * window. */
-					int scroll_lines =
-						popup->height - page_overlap;
-					if (scroll_lines < 1)
-						scroll_lines = 1;
-					if (cmd == CMD_PAGE_UP)
-						scroll_lines = -scroll_lines;
-
-					scrollViewport(popup, comp_buf,
-						       scroll_lines);
-					/* comp_buf isn't the minibuffer. */
-					continue;
-				}
-			}
-		}
 		/* M-x: Space completes one word */
 		int one_word = t == PROMPT_COMMAND && c == ' ';
 		if (one_word)

@@ -36,6 +36,7 @@ int utf8Encode(uint32_t cp, uint8_t *out);
 
 /* Codepoint classifiers */
 int isCJKChar(uint32_t cp);
+int isWordCP(int cp);
 int isLineStartForbidden(uint32_t cp);
 int isSEAsianSentenceTerminator(uint32_t cp);
 int isWordSeparatorCP(uint32_t cp);

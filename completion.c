@@ -12,6 +12,8 @@
 #include "buffer.h"
 #include "dbuf.h"
 #include "message.h"
+#include "keymap.h"
+#include "motion.h"
 #include "mutate.h"
 #include "util.h"
 #include "display.h"
@@ -403,6 +405,24 @@ void closeCompletionsBuffer(void) {
 	closeSpecialBuffer("*Completions*");
 }
 
+int scrollCompletionsPopup(int cmd) {
+	if (cmd != CMD_PAGE_UP && cmd != CMD_PAGE_DOWN)
+		return 0;
+	struct buffer *buf = findBufferByName("*Completions*");
+	int win_idx = buf ? findBufferWindow(buf) : -1;
+	if (win_idx < 0)
+		return 0;
+	struct window *popup = E.windows[win_idx];
+
+	/* Same rule as pageUp()/pageDown(), aimed at the popup instead
+	 * of the focused window. */
+	int lines = popup->height - page_overlap;
+	if (lines < 1)
+		lines = 1;
+	scrollViewport(popup, buf, cmd == CMD_PAGE_UP ? -lines : lines);
+	return 1;
+}
+
 /* Point as a byte offset into minibufJoin(mb, "\n"). */
 static int minibufPointOffset(struct buffer *mb) {
 	int off = 0;
@@ -775,20 +795,36 @@ static void getNameCompletions(const char *text, int len,
 	free(name);
 }
 
+/* The M-/ list, from its top however far it was scrolled before. */
+static void showFilenameList(struct completionResult *r) {
+	showCompletionsBuffer(r->matches, r->n_matches, PROMPT_FILES);
+	int win_idx = findBufferWindow(findBufferByName("*Completions*"));
+	if (win_idx >= 0) {
+		E.windows[win_idx]->rowoff = 0;
+		E.windows[win_idx]->skip_sublines = 0;
+	}
+}
+
 void completeFilename(struct buffer *buf, int again) {
 	const char *line = "";
 	if (buf->cy < buf->numrows)
 		line = (const char *)buf->row[buf->cy].chars;
 	struct completionResult r = { 0 };
 
-	/* A name after a double quote may have spaces in it, if there
-	 * is such a file. */
-	int start = buf->cx;
-	while (start > 0 && line[start - 1] != '"' && line[start - 1] != '\'' &&
-	       line[start - 1] != '`')
-		start--;
-	if (start > 0)
+	/* A name after a quote mark may have spaces or quote marks in
+	 * it, if there is such a file.  Try each mark, nearest first, but
+	 * only a few: each try reads a directory. */
+	int start = 0;
+	int tries = 8;
+	for (int i = buf->cx - 1; i > 0 && r.n_matches == 0 && tries > 0; i--) {
+		if (strchr("\"'`", line[i - 1]) == NULL)
+			continue;
+		tries--;
+		start = i;
+		freeCompletionResult(&r);
+		r = (struct completionResult){ 0 };
 		getNameCompletions(line + start, buf->cx - start, &r);
+	}
 
 	/* Otherwise the name is the word before point. */
 	if (r.n_matches == 0) {
@@ -803,20 +839,28 @@ void completeFilename(struct buffer *buf, int again) {
 	if (r.n_matches > 0 && r.common_prefix == NULL)
 		r.common_prefix = findCommonPrefix(r.matches, r.n_matches);
 
+	/* An open list is brought up to date, or closed once the name is
+	 * settled. */
+	int listed = findBufferByName("*Completions*") != NULL;
+
 	if (r.n_matches == 0) {
 		setStatusMessage("[No match]");
 	} else if (strlen(r.common_prefix) > typed) {
-		closeCompletionsBuffer();
 		const char *rest = r.common_prefix + typed;
 		int ex = buf->cx, ey = buf->cy;
 		mutateInsert(buf, buf->cx, buf->cy, (const uint8_t *)rest,
 			     (int)strlen(rest), &ex, &ey);
 		buf->cx = ex;
 		buf->cy = ey;
+		if (r.n_matches == 1)
+			closeCompletionsBuffer();
+		else if (listed)
+			showFilenameList(&r);
 	} else if (r.n_matches == 1) {
+		closeCompletionsBuffer();
 		setStatusMessage("[Sole completion]");
 	} else if (again) {
-		showCompletionsBuffer(r.matches, r.n_matches, PROMPT_FILES);
+		showFilenameList(&r);
 	} else {
 		setStatusMessage("M-/ again to list");
 	}

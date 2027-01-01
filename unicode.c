@@ -402,6 +402,18 @@ int isCJKChar(uint32_t cp) {
 	       || (cp >= 0xD7B0 && cp <= 0xD7FF); /* Hangul Jamo Extended-B */
 }
 
+/* A letter or digit, near enough: beyond ASCII this is anything outside
+ * the Latin-1, general and CJK punctuation and symbols. */
+int isWordCP(int cp) {
+	if (cp < 0x80)
+		return (cp >= 'a' && cp <= 'z') || (cp >= 'A' && cp <= 'Z') ||
+		       (cp >= '0' && cp <= '9');
+	return cp >= 0xC0 && cp != 0xD7 && cp != 0xF7 &&
+	       !(cp >= 0x2000 && cp <= 0x2BFF) &&
+	       !(cp >= 0x3000 && cp <= 0x303F) &&
+	       !(cp >= 0xFF00 && cp <= 0xFF0F);
+}
+
 /* 行首禁则: characters forbidden at the start of a wrapped line.*/
 int isLineStartForbidden(uint32_t cp) {
 	switch (cp) {

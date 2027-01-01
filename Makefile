@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 
 # Remember to keep the version number up to date
-VERSION = 1.1.0
+VERSION = 1.2.3
 
 PROGNAME = emil
 PREFIX = /usr/local

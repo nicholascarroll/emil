@@ -154,6 +154,13 @@ uint8_t *transformerDowncase(uint8_t *input) {
 	return output;
 }
 
+/* A letter with no case here still starts its word.  Emoji, their
+ * variation selectors and a byte order mark do not. */
+static int startsWord(int cp) {
+	return isWordCP(cp) && !(cp >= 0xFE00 && cp <= 0xFE0F) &&
+	       cp != 0xFEFF && !(cp >= 0x1F000 && cp <= 0x1FFFF);
+}
+
 uint8_t *transformerCapitalCase(uint8_t *input) {
 	MKOUTPUT(input, len, output);
 
@@ -173,6 +180,8 @@ uint8_t *transformerCapitalCase(uint8_t *input) {
 				}
 				encode2(mapped, &output[i], &output[i + 1]);
 			} else {
+				if (startsWord(cp))
+					first = 0;
 				output[i] = c;
 				output[i + 1] = input[i + 1];
 			}
@@ -183,6 +192,11 @@ uint8_t *transformerCapitalCase(uint8_t *input) {
 			output[i] = c & 0x5f;
 		} else if ('A' <= c && c <= 'Z') {
 			output[i] = c | 0x60;
+		} else if (c >= 0xE0 || ('0' <= c && c <= '9')) {
+			/* Any other bytes of it are copied as they come. */
+			if (startsWord((int)utf8Decode(input, i)))
+				first = 0;
+			output[i] = c;
 		} else if (isWordBoundary(c)) {
 			first = 1;
 			output[i] = c;
