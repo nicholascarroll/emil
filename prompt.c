@@ -243,8 +243,9 @@ uint8_t *editorPrompt(const char *prompt, enum promptType t,
 				}
 			}
 		}
-		/* M-x: Space completes like Tab */
-		if (t == PROMPT_COMMAND && c == ' ')
+		/* M-x: Space completes one word */
+		int one_word = t == PROMPT_COMMAND && c == ' ';
+		if (one_word)
 			c = '\t';
 
 		/* Handle special minibuffer keys */
@@ -315,8 +316,8 @@ uint8_t *editorPrompt(const char *prompt, enum promptType t,
 						selfInsert(E.minibuf, '/', 1);
 					}
 
-					handleMinibufferCompletion(E.minibuf,
-								   t);
+					handleMinibufferCompletion(E.minibuf, t,
+								   0);
 					free(current_text);
 					break; /* Do NOT return; keep the user in the prompt */
 				}
@@ -351,7 +352,8 @@ uint8_t *editorPrompt(const char *prompt, enum promptType t,
 		case '\t':
 			if (t == PROMPT_FILES || t == PROMPT_DIR ||
 			    t == PROMPT_COMMAND || t == PROMPT_BUFFER) {
-				handleMinibufferCompletion(E.minibuf, t);
+				handleMinibufferCompletion(E.minibuf, t,
+							   one_word);
 			} else if (t == PROMPT_SHELL) {
 				/* A literal TAB is C-q TAB, as in a shell. */
 				handleShellCompletion(E.minibuf);

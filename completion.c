@@ -455,7 +455,8 @@ static int tabOutcome(struct buffer *mb, struct completionResult *r,
 	return 0;
 }
 
-void handleMinibufferCompletion(struct buffer *minibuf, enum promptType type) {
+void handleMinibufferCompletion(struct buffer *minibuf, enum promptType type,
+				int one_word) {
 	int point;
 	char *text = tabBegin(minibuf, &point);
 	struct completionResult result = { 0 };
@@ -480,8 +481,13 @@ void handleMinibufferCompletion(struct buffer *minibuf, enum promptType type) {
 		break;
 	}
 	if (tabOutcome(minibuf, &result, strlen(text), type)) {
-		const char *done = result.n_matches == 1 ? result.matches[0] :
-							   result.common_prefix;
+		char *done = result.n_matches == 1 ? result.matches[0] :
+						     result.common_prefix;
+		if (one_word) {
+			char *hyphen = strchr(done + strlen(text), '-');
+			if (hyphen)
+				hyphen[1] = '\0';
+		}
 		/* A buffer's name is stored raw.  A file match stays as it
 		 * is: scanDir filtered the name, the rest is what was typed. */
 		int stored = type == PROMPT_BUFFER || type == PROMPT_SEARCH;

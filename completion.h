@@ -5,7 +5,9 @@
 #include "emil.h"
 
 void resetCompletionState(struct completionState *state);
-void handleMinibufferCompletion(struct buffer *minibuf, enum promptType type);
+/* TAB completion.  With one_word set, extend only to the next hyphen. */
+void handleMinibufferCompletion(struct buffer *minibuf, enum promptType type,
+				int one_word);
 void cycleCompletion(struct buffer *minibuf, int direction);
 int listAmbiguousBufferName(struct buffer *minibuf);
 

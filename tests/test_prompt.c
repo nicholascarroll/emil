@@ -667,6 +667,33 @@ void test_buffer_prompt_lists_newline_name_on_one_row(void) {
 	cleanupTestEditor();
 }
 
+void test_command_space_completes_one_word(void) {
+	const char *typed[] = { "query replace", "diff buffer with file",
+				"rep str ", "vers " };
+	const char *want[] = { "query-replace", "diff-buffer-with-file",
+			       "replace-string", "version" };
+	for (int i = 0; i < 4; i++) {
+		initTestEditor();
+		setupCommands();
+		make_test_buffer("");
+		makeMinibuffer();
+		int keys[64];
+		int n = 0;
+		for (const char *p = typed[i]; *p; p++)
+			keys[n++] = (unsigned char)*p;
+		keys[n++] = '\r';
+		scriptKeys(keys, n);
+		muteStdout();
+		uint8_t *got = editorPrompt("M-x %s", PROMPT_COMMAND, NULL);
+		unmuteStdout();
+		clearKeys();
+		TEST_ASSERT_EQUAL_STRING(want[i], (char *)got);
+		free(got);
+		freeMinibuffer();
+		cleanupTestEditor();
+	}
+}
+
 int main(void) {
 	TEST_BEGIN();
 
@@ -688,6 +715,7 @@ int main(void) {
 	RUN_TEST(test_shell_tab_quoted_insert_and_undo);
 	RUN_TEST(test_history_up_drops_stale_mark);
 	RUN_TEST(test_confirm_yn_answer_recorded_in_macro);
+	RUN_TEST(test_command_space_completes_one_word);
 
 	return TEST_END();
 }
