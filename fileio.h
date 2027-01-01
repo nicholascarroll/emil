@@ -44,6 +44,8 @@ char *rowsToString(struct buffer *bufr, size_t *buflen);
 int editorOpen(struct buffer *bufr, const char *filename);
 void save(int uarg);
 void saveAs(void);
+/* Returns 1 if 'filename' does not exist or the user agrees to lose it. */
+int confirmOverwrite(const char *filename);
 void revert(void);
 void findFile(int read_only);
 struct buffer *switchToFile(const char *filename);

@@ -829,7 +829,7 @@ static int preSaveCheck(struct buffer *buf) {
 }
 
 /* Returns 1 to proceed with the save, 0 to abandon it. */
-static int confirmOverwrite(const char *filename) {
+int confirmOverwrite(const char *filename) {
 	char *iopath = expandTilde(filename);
 	struct stat st;
 	int exists = (stat(iopath, &st) == 0 && !S_ISDIR(st.st_mode));

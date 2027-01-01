@@ -333,7 +333,78 @@ static void reportShellResult(int status, int out_len, const struct dbuf *err) {
 		setStatusMessage("Read %d bytes", out_len);
 }
 
+/* Output refused as not being text, kept until it has been offered to a
+ * file, and the line the first fault is on. */
+static struct dbuf refused = DBUF_INIT;
+static int refused_line;
+static int refused_nul;
+
+/* 1-based line of the first invalid UTF-8 in 's', or 0 if it is valid.
+ * A newline is never part of a longer sequence, so lines can be
+ * checked one at a time. */
+static int invalidUTF8Line(const uint8_t *s, int len) {
+	int line = 1;
+	for (int i = 0; i < len; line++) {
+		const uint8_t *nl = memchr(s + i, '\n', (size_t)(len - i));
+		int n = nl ? (int)(nl - (s + i)) + 1 : len - i;
+		if (!utf8_validate(s + i, n))
+			return line;
+		i += n;
+	}
+	return 0;
+}
+
+static void reportRefused(void) {
+	setStatusMessage(refused_nul ? "Shell output contains null bytes" :
+				       "Shell output contains invalid UTF-8");
+}
+
+/* Returns 0 if all of 'refused' reached the file. */
+static int writeRefused(const char *name) {
+	char *path = expandTilde(name);
+	int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+	free(path);
+	if (fd == -1)
+		return -1;
+	int failed = writeAll(fd, refused.buf, (size_t)refused.len) == -1;
+	if (close(fd) == -1)
+		failed = 1;
+	return failed ? -1 : 0;
+}
+
+/* Let the user keep output that cannot be shown, exactly as it came. */
+static void offerRefused(void) {
+	reportRefused();
+	/* A macro must not stop to ask. */
+	if (E.recording || E.playback)
+		return;
+
+	char msg[128];
+	snprintf(msg, sizeof(msg), "%s (line %d). Write to file? (y or n)",
+		 refused_nul ? "Output has null bytes" : "Output is not UTF-8",
+		 refused_line);
+	const char *prompt = "Write output to: ";
+	int asking = confirmYN(msg);
+	while (asking) {
+		char *name = (char *)editorPrompt(prompt, PROMPT_FILES, NULL);
+		if (name == NULL || name[0] == '\0') {
+			asking = 0;
+		} else if (confirmOverwrite(name)) {
+			if (writeRefused(name) == 0) {
+				setStatusMessage("Wrote %d bytes to %s",
+						 refused.len, name);
+				free(name);
+				return;
+			}
+			prompt = "Cannot write there. Write output to: ";
+		}
+		free(name);
+	}
+	reportRefused();
+}
+
 static uint8_t *transformerPipeCmd(uint8_t *input) {
+	dbuf_free(&refused);
 	pipe_last_canceled = 0;
 	/* Using sh -c lets us use pipes and stuff and takes care of quoting. */
 	const char *command_line[4] = { "/bin/sh", "-c", (const char *)cmd,
@@ -400,13 +471,14 @@ static uint8_t *transformerPipeCmd(uint8_t *input) {
 
 	/* Reject output containing NUL bytes or invalid UTF-8.*/
 	if (d.len > 0) {
-		if (memchr(d.buf, '\0', (size_t)d.len) != NULL) {
-			setStatusMessage("Shell output contains null bytes");
-			dbuf_free(&d);
-			return NULL;
-		} else if (!utf8_validate(d.buf, d.len)) {
-			setStatusMessage("Shell output contains invalid UTF-8");
-			dbuf_free(&d);
+		const uint8_t *nul = memchr(d.buf, '\0', (size_t)d.len);
+		refused_nul = nul != NULL;
+		refused_line = refused_nul ? 1 : invalidUTF8Line(d.buf, d.len);
+		for (const uint8_t *p = d.buf; nul && p < nul; p++)
+			refused_line += *p == '\n';
+		if (refused_line) {
+			refused = d;
+			reportRefused();
 			return NULL;
 		}
 	}
@@ -522,6 +594,10 @@ static void showOutputBuffer(const char *name, const uint8_t *data, size_t len,
 
 void pipeCmd(int useRegion) {
 	uint8_t *pipeOutput = editorPipe(useRegion);
+	if (refused.len > 0) {
+		offerRefused();
+		dbuf_free(&refused);
+	}
 	if (pipeOutput != NULL && pipeOutput[0] == '\0') {
 		/* Nothing on stdout: leave the windows alone. */
 		free(pipeOutput);

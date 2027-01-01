@@ -114,6 +114,23 @@ static void watchdogStop(void) {
 	signal(SIGALRM, watchdog_saved_handler);
 }
 
+/* Dispatch 'cmd' with 'typed' waiting, '\r' included. */
+static void type_keys(int cmd, const char *typed) {
+	int keys[256];
+	int n = 0;
+	while (typed[n] && n < 256) {
+		keys[n] = (unsigned char)typed[n];
+		n++;
+	}
+	scriptKeys(keys, n);
+	muteStdout();
+	watchdogStart(300);
+	processKeypress(cmd);
+	watchdogStop();
+	unmuteStdout();
+	clearKeys();
+}
+
 /* ---- Helper: issue a command and answer the prompt it opens ----
  * `typed` and RET are waiting when `cmd` is dispatched.  Under the
  * watchdog, so a command that never comes back fails the suite
@@ -223,12 +240,58 @@ void test_shell_utf8_output(void) {
 void test_shell_invalid_utf8_output_refused(void) {
 	struct buffer *buf = make_test_buffer("untouched");
 
-	shell_command("printf '\\377\\376\\n'");
+	/* Declining the offer to save it */
+	type_keys(CMD_SHELL_CMD, "printf '\\377\\376\\n'\rn");
 
 	TEST_ASSERT(E.buf == buf);
 	TEST_ASSERT(E.windows[0]->buf == buf);
 	TEST_ASSERT(strlen(E.statusmsg) > 0);
 	ASSERT_TEXT("untouched\n", buf);
+}
+
+static void assert_file(const char *path, const char *want, size_t len) {
+	char got[64];
+	FILE *f = fopen(path, "rb");
+	TEST_ASSERT_NOT_NULL(f);
+	size_t n = fread(got, 1, sizeof(got), f);
+	fclose(f);
+	TEST_ASSERT_EQUAL_INT((int)len, (int)n);
+	TEST_ASSERT(memcmp(want, got, len) == 0);
+}
+
+void test_shell_refused_output_to_file(void) {
+	char *dir = make_tmp_template("emil-out-");
+	TEST_ASSERT_NOT_NULL(mkdtemp(dir));
+	char a[64], b[64], keys[256];
+	snprintf(a, sizeof(a), "%s/a", dir);
+	snprintf(b, sizeof(b), "%s/b", dir);
+	struct buffer *buf = make_test_buffer("untouched");
+
+	/* The bytes arrive exactly as the command wrote them */
+	snprintf(keys, sizeof(keys), "printf 'ok\\n\\377\\n'\ry%s\r", a);
+	type_keys(CMD_SHELL_CMD, keys);
+	assert_file(a, "ok\n\377\n", 5);
+	TEST_ASSERT(E.buf == buf);
+
+	/* An existing file is kept unless agreed to; null bytes too */
+	snprintf(keys, sizeof(keys), "printf 'x\\0y'\ry%s\rn%s\r", a, b);
+	type_keys(CMD_SHELL_CMD, keys);
+	assert_file(a, "ok\n\377\n", 5);
+	assert_file(b, "x\0y", 3);
+
+	/* Replacing a region leaves it alone */
+	set_region(buf, 0, 0, 9, 0);
+	unlink(b);
+	snprintf(keys, sizeof(keys), "printf '\\376'\ry%s\r", b);
+	E.uarg = 4;
+	type_keys(CMD_PIPE_CMD, keys);
+	assert_file(b, "\376", 1);
+	ASSERT_TEXT("untouched\n", buf);
+
+	unlink(a);
+	unlink(b);
+	rmdir(dir);
+	free(dir);
 }
 
 /* ================================================================
@@ -592,6 +655,7 @@ int main(void) {
 	RUN_TEST(test_shell_multiline_to_buffer);
 	RUN_TEST(test_shell_utf8_output);
 	RUN_TEST(test_shell_invalid_utf8_output_refused);
+	RUN_TEST(test_shell_refused_output_to_file);
 
 	RUN_TEST(test_pipe_large_output_no_deadlock);
 	RUN_TEST(test_pipe_large_region_roundtrip_no_deadlock);

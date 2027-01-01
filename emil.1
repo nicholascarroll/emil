@@ -418,6 +418,12 @@ C-g force-kills it.  The buffer is left unmodified.
 Filter the selected region and replace with output.
 .It Cm M-!
 Run a shell command (output to buffer).
+Output from
+.Cm M-!
+or
+.Cm M-|
+that contains null bytes or is not valid UTF-8 is not shown.
+You are asked whether to write it, unaltered, to a file.
 .It Cm M-x diff-buffer-with-file
 Show unsaved changes compared to file on disk.
 .It Cm M-x cd

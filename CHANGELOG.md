@@ -1,5 +1,6 @@
 ## [Unreleased]
 - M-/ completes the filename in the edit buffer.
+- Shell output that is not UTF-8 can be written to a file
 - Removed the Palette.
 - Fuzzy incremental search: `C-u C-s` and `C-u C-r`
 - M-x named command entry: SPC completes one word
